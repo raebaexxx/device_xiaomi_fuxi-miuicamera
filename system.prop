@@ -13,5 +13,3 @@ ro.miui.ui.version.code=816
 # Device Capabilities
 ro.product.mod_device=fuxi
 ro.hardware.camera=xiaomi
-ro.product.brand=xiaomi
-ro.product.manufacturer=xiaomi
