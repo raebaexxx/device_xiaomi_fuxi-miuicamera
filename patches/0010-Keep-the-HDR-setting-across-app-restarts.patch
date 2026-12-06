@@ -1,0 +1,13 @@
+diff --git a/smali/b0/H.smali b/smali/b0/H.smali
+index f867bb5..96e9c30 100644
+--- a/smali/b0/H.smali
++++ b/smali/b0/H.smali
+@@ -2433,6 +2433,8 @@
+ 
+     invoke-virtual {v0}, Landroid/util/SparseBooleanArray;->clear()V
+ 
++    return-void
++
+     const/16 v0, 0xa3
+ 
+     invoke-super {p0, v0}, Lcom/android/camera/data/data/c;->getComponentValue(I)Ljava/lang/String;

@@ -1,0 +1,13 @@
+diff --git a/smali_classes2/Z5/e.smali b/smali_classes2/Z5/e.smali
+index 6c11943..2cf4e7d 100644
+--- a/smali_classes2/Z5/e.smali
++++ b/smali_classes2/Z5/e.smali
+@@ -1232,8 +1232,6 @@
+ 
+     move-result p0
+ 
+-    if-nez p0, :cond_aa
+-
+     iget-object p0, p2, LZ5/d;->N2:Ljava/lang/Integer;
+ 
+     if-nez p0, :cond_a1

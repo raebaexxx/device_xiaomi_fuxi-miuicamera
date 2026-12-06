@@ -1,0 +1,22 @@
+diff --git a/smali/b0/H.smali b/smali/b0/H.smali
+index f867bb5..2e64eee 100644
+--- a/smali/b0/H.smali
++++ b/smali/b0/H.smali
+@@ -1820,7 +1820,7 @@
+ 
+     invoke-virtual {p0}, L릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢;->R2()Z
+ 
+-    move-result p0
++    const/4 p0, 0x0
+ 
+     if-nez p0, :cond_44
+ 
+@@ -2033,7 +2033,7 @@
+ 
+     invoke-virtual {v0}, L릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢;->R2()Z
+ 
+-    move-result v0
++    const/4 v0, 0x0
+ 
+     if-eqz v0, :cond_b2
+ 
