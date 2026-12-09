@@ -1,4 +1,4 @@
-From 111e4e0f0ca0bc21c0da11ed2ab3ef18ff0eb5c0 Mon Sep 17 00:00:00 2001
+From 3a276113b45f1a70a050b8b6a8a3cca75408f307 Mon Sep 17 00:00:00 2001
 From: RaeBaeXXX <55056816+raebaexxx@users.noreply.github.com>
 Date: Thu, 10 Dec 2026 00:22:58 +0300
 Subject: [PATCH] Add EIS toggle to normal video
@@ -11,15 +11,18 @@ makes isEisOn() return false so the pipeline falls back to OIS.
 Keep the item visible in both states, toggle the live module in place
 instead of restarting it, and keep super EIS enabled so the session
 still uses the EIS-capable video mode.
+
+Handle the toggle before the method's register setup so the existing
+config-change code keeps its own registers and passes ART verification.
 ---
  smali/P1/a.smali                              |  9 +++
  smali/P1/c.smali                              | 24 ++++++-
  smali/b0/x.smali                              | 41 +++++++++++-
  smali/com/android/camera/data/data/z.smali    | 32 ++++++++++
- smali_classes2/A3/J0.smali                    | 62 ++++++++++++++++++-
+ smali_classes2/A3/J0.smali                    | 64 ++++++++++++++++++-
  .../android/camera/module/VideoModule.smali   | 17 +++++
  .../theme/custom/mm/top/TopBarUtils.smali     | 18 +-----
- 7 files changed, 184 insertions(+), 19 deletions(-)
+ 7 files changed, 186 insertions(+), 19 deletions(-)
 
 diff --git a/smali/P1/a.smali b/smali/P1/a.smali
 index 69f0fc2..cffc150 100644
@@ -197,73 +200,75 @@ index aa6ca62..b28493d 100644
      .locals 2
  
 diff --git a/smali_classes2/A3/J0.smali b/smali_classes2/A3/J0.smali
-index 9ce3744..4260faf 100644
+index 9ce3744..4a422bb 100644
 --- a/smali_classes2/A3/J0.smali
 +++ b/smali_classes2/A3/J0.smali
-@@ -25738,6 +25738,62 @@
+@@ -25706,6 +25706,64 @@
+         }
+     .end annotation
  
-     const/4 v14, 0x1
- 
-+    move/from16 v3, p1
++    move/from16 v0, p1
 +
-+    const/16 v4, 0xda
++    const/16 v1, 0xda
 +
-+    if-ne v3, v4, :cond_eis_toggle_skip
++    if-ne v0, v1, :cond_eis_toggle_skip
 +
 +    invoke-virtual/range {p0 .. p0}, LA3/J0;->H9()I
 +
-+    move-result v3
++    move-result v0
 +
-+    if-ne v3, v2, :cond_eis_toggle_skip
++    const/16 v1, 0xa2
++
++    if-ne v0, v1, :cond_eis_toggle_skip
 +
 +    invoke-static {}, Lcom/android/camera/data/data/z;->isVideoEisEnabled()Z
 +
-+    move-result v3
++    move-result v0
 +
-+    xor-int/lit8 v3, v3, 0x1
++    xor-int/lit8 v0, v0, 0x1
 +
-+    invoke-static {v3}, Lcom/android/camera/data/data/z;->setVideoEisEnabled(Z)V
++    invoke-static {v0}, Lcom/android/camera/data/data/z;->setVideoEisEnabled(Z)V
 +
-+    const/16 v3, 0xda
++    const/16 v0, 0xda
 +
-+    filled-new-array {v3}, [I
++    filled-new-array {v0}, [I
 +
-+    move-result-object v3
++    move-result-object v1
 +
 +    invoke-static {}, LV3/h1;->a()LV3/h1;
 +
-+    move-result-object v4
++    move-result-object v0
 +
-+    if-eqz v4, :cond_eis_toggle_no_topbar
++    if-eqz v0, :cond_eis_toggle_no_topbar
 +
-+    invoke-interface {v4, v3}, LV3/h1;->updateConfigItem([I)V
++    invoke-interface {v0, v1}, LV3/h1;->updateConfigItem([I)V
 +
 +    :cond_eis_toggle_no_topbar
 +    invoke-virtual/range {p0 .. p0}, LA3/J0;->g8()Ljava/util/Optional;
 +
-+    move-result-object v3
++    move-result-object v0
 +
-+    invoke-virtual {v3}, Ljava/util/Optional;->get()Ljava/lang/Object;
++    invoke-virtual {v0}, Ljava/util/Optional;->get()Ljava/lang/Object;
 +
-+    move-result-object v3
++    move-result-object v0
 +
-+    check-cast v3, Lcom/android/camera/module/VideoModule;
++    check-cast v0, Lcom/android/camera/module/VideoModule;
 +
 +    invoke-static {}, Lcom/android/camera/data/data/z;->isVideoEisEnabled()Z
 +
-+    move-result v4
++    move-result v1
 +
-+    invoke-virtual {v3, v4}, Lcom/android/camera/module/VideoModule;->updateVideoStabilization(Z)V
++    invoke-virtual {v0, v1}, Lcom/android/camera/module/VideoModule;->updateVideoStabilization(Z)V
 +
-+    invoke-virtual {v3}, Lcom/android/camera/module/VideoModule;->resumePreview()V
++    invoke-virtual {v0}, Lcom/android/camera/module/VideoModule;->resumePreview()V
 +
 +    return-void
 +
 +    :cond_eis_toggle_skip
-     sparse-switch p1, :sswitch_data_0
+     move-object/from16 v0, p0
  
-     goto/16 :goto_13
-@@ -28756,7 +28812,7 @@
+     move/from16 v1, p2
+@@ -28756,7 +28814,7 @@
  
      move-result v8
  
@@ -272,7 +277,7 @@ index 9ce3744..4260faf 100644
  
      move-result v9
  
-@@ -28784,6 +28840,8 @@
+@@ -28784,6 +28842,8 @@
  
      invoke-static {v8, v6}, Lcom/android/camera/data/data/z;->v0(IZ)V
  
@@ -281,7 +286,7 @@ index 9ce3744..4260faf 100644
      filled-new-array {v5}, [I
  
      move-result-object v5
-@@ -28797,6 +28855,8 @@
+@@ -28797,6 +28857,8 @@
      :cond_48
      invoke-static {v8, v14}, Lcom/android/camera/data/data/z;->v0(IZ)V
  
