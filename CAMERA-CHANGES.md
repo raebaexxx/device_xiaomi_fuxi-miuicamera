@@ -30,6 +30,15 @@ The APK was installed on the device and the camera opens without a crash.
 EIS toggle behavior was confirmed earlier with the same `0030` patch: the
 icon stays visible, EIS off falls back to OIS, EIS on uses EIS.
 
+## Current OTA
+
+| Item | Value |
+| --- | --- |
+| File | `out/target/product/fuxi/crDroidAndroid-17.0-20261210-fuxi-v13.2-stable-eistoggle.zip` |
+| sha256 | `e8b8012f49892c3c2d40abccfc6b0bebac5af2a61eac8aabcac339fd99a4e93a` |
+| Built | 2026-12-10 |
+| Camera APK inside | Same code as `MiuiCamera-stable-eistoggle.apk` (all dex/manifest/resources match; the build re-signs and re-aligns it). |
+
 ## Patches in `device/xiaomi/fuxi-miuicamera/patches`
 
 | Patch | What it does | Status |
