@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000025 Mon Sep 17 00:00:00 2001
+From: RaeBaeXXX <55056816+raebaexxx@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 21:25:00 +0300
+Subject: [PATCH] Allow 4K 60fps with video effects in Pro mode
+
+The MasterFilter quality fallback in ComponentConfigVideoQuality limited
+every video effect to 1080p30 because fuxi's CamX does not advertise the
+com.xiaomi.capabilities.MasterFilter.quality list. Raise the fallback
+range to 4K60 (0x800..0x83c) while keeping 1080p30 as the default so the
+user can pick 4K30/4K60 manually in Pro video with an effect applied.
+---
+ smali/b0/j0.smali | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/smali/b0/j0.smali b/smali/b0/j0.smali
+--- a/smali/b0/j0.smali
++++ b/smali/b0/j0.smali
+@@ -4438,12 +4438,16 @@
+ 
+     iput v2, v1, Lb0/d1$a;->c:I
+ 
++    const/16 v2, 0x800
++
+     iput v2, v1, Lb0/d1$a;->b:I
+ 
+     const/16 v3, 0x1e
+ 
+     iput v3, v1, Lb0/d1$a;->e:I
+ 
++    const/16 v3, 0x3c
++
+     iput v3, v1, Lb0/d1$a;->d:I
+ 
+     const/16 v3, 0x51e
+@@ -4479,7 +4483,7 @@
+ 
+     if-eqz v3, :cond_b
+ 
+-    const/16 v3, 0x600
++    const/16 v3, 0x800
+ 
+     iput v3, v1, Lb0/d1$a;->b:I
+ 
+-- 
+2.43.0

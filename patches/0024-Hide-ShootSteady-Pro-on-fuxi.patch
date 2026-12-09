@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000024 Mon Sep 17 00:00:00 2001
+From: RaeBaeXXX <55056816+raebaexxx@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 21:25:00 +0300
+Subject: [PATCH] Hide ShootSteady Pro on fuxi
+
+ShootSteady Pro switches Pro video to the ultrawide camera and makes
+CamX configure_streams throw std::length_error, killing the camera
+provider. The saved "pro" value then makes every later Pro video entry
+crash until the camera app data is cleared.
+
+Drop the Pro item from ComponentRunningEisPro and clamp a persisted
+"pro" value to "normal" so existing users recover without clearing data.
+---
+ smali/f0/B.smali | 73 +++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 27 insertions(+), 46 deletions(-)
+
+diff --git a/smali/f0/B.smali b/smali/f0/B.smali
+--- a/smali/f0/B.smali
++++ b/smali/f0/B.smali
+@@ -148,50 +148,6 @@
+ 
+     invoke-interface {p1, v0}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+ 
+-    iget-object p0, p0, Lcom/android/camera/data/data/c;->mItems:Ljava/util/List;
+-
+-    new-instance p1, Lcom/android/camera/data/data/d;
+-
+-    invoke-direct {p1}, Ljava/lang/Object;-><init>()V
+-
+-    iput v2, p1, Lcom/android/camera/data/data/d;->c:I
+-
+-    iput v2, p1, Lcom/android/camera/data/data/d;->d:I
+-
+-    iput v2, p1, Lcom/android/camera/data/data/d;->e:I
+-
+-    iput v2, p1, Lcom/android/camera/data/data/d;->f:I
+-
+-    iput v2, p1, Lcom/android/camera/data/data/d;->i:I
+-
+-    iput v2, p1, Lcom/android/camera/data/data/d;->j:I
+-
+-    iput v2, p1, Lcom/android/camera/data/data/d;->k:I
+-
+-    iput v3, p1, Lcom/android/camera/data/data/d;->z:I
+-
+-    const-string/jumbo v0, "pro"
+-
+-    iput-object v0, p1, Lcom/android/camera/data/data/d;->p:Ljava/lang/String;
+-
+-    sget v0, LP9/c;->ic_config_super_eis_pro_on_mm:I
+-
+-    iput v0, p1, Lcom/android/camera/data/data/d;->c:I
+-
+-    iput v0, p1, Lcom/android/camera/data/data/d;->e:I
+-
+-    iput v0, p1, Lcom/android/camera/data/data/d;->f:I
+-
+-    sget v0, LP9/c;->ic_config_super_eis_pro_on_top_mm:I
+-
+-    iput v0, p1, Lcom/android/camera/data/data/d;->g:I
+-
+-    sget v0, LP9/f;->pref_camera_eis_entry_pro:I
+-
+-    iput v0, p1, Lcom/android/camera/data/data/d;->k:I
+-
+-    invoke-interface {p0, p1}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+-
+     return-void
+ .end method
+ 
+@@ -207,6 +163,27 @@
+     return-object p0
+ .end method
+ 
++.method public getComponentValue(I)Ljava/lang/String;
++    .locals 2
++
++    invoke-super {p0, p1}, Lcom/android/camera/data/data/c;->getComponentValue(I)Ljava/lang/String;
++
++    move-result-object v0
++
++    const-string/jumbo v1, "pro"
++
++    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v1
++
++    if-eqz v1, :cond_0
++
++    const-string/jumbo v0, "normal"
++
++    :cond_0
++    return-object v0
++.end method
++
+ .method public final getDisplayTitleString()I
+     .locals 0
+ 
+-- 
+2.43.0
