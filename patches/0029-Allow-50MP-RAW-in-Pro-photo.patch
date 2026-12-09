@@ -1,24 +1,26 @@
-From 223f0755afc2500fd1de26290e10eee11bb131b0 Mon Sep 17 00:00:00 2001
+From 25a63856c0874149e4e1a09a628b7c045bb409b8 Mon Sep 17 00:00:00 2001
 From: RaeBaeXXX <55056816+raebaexxx@users.noreply.github.com>
-Date: Wed, 9 Dec 2026 23:58:31 +0300
+Date: Thu, 10 Dec 2026 00:22:58 +0300
 Subject: [PATCH] Allow 50MP RAW in Pro photo
 
 Pro photo forces JPEG whenever ultra pixel mode is active. The 50MP
-mutex calls he(true), which sets the forced-JPEG flag in
-ComponentConfigRaw, so selecting RAW immediately falls back to JPEG.
+mutex sets the forced-JPEG flag in ComponentConfigRaw, so selecting RAW
+immediately falls back to JPEG.
 
 Ignore that flag for non-200MP ultra pixel modes so 50MP + RAW stays
-selected, and force the MANUAL_ULTRA_PIXEL_JPEG_RAW session mode for
-this combination with an 8192x6144 RAW buffer.
+selected. Check the ultra pixel value for the actual mode instead of the
+component's cached mode, which can be stale during a module restart.
+Force the MANUAL_ULTRA_PIXEL_JPEG_RAW session mode for this combination
+with an 8192x6144 RAW buffer.
 
 Also stop resetting ultra pixel when RAW or Ultra RAW is selected.
 The reset is only needed for 200MP, where RAW is not supported.
 ---
  smali/C1/a.smali          |  8 ++------
- smali/b0/Z.smali          | 13 +++++++++++++
+ smali/b0/Z.smali          | 33 +++++++++++++++++++++++++++++++++
  smali_classes2/A3/p.smali | 29 -----------------------------
  smali_classes2/v3/p.smali | 25 +++++++++++++++++++++++++
- 4 files changed, 40 insertions(+), 35 deletions(-)
+ 4 files changed, 60 insertions(+), 35 deletions(-)
 
 diff --git a/smali/C1/a.smali b/smali/C1/a.smali
 index 53660f7..c5da176 100644
@@ -45,24 +47,44 @@ index 53660f7..c5da176 100644
      if-eqz v0, :cond_1
  
 diff --git a/smali/b0/Z.smali b/smali/b0/Z.smali
-index b98a3f6..61196e2 100644
+index b98a3f6..6bf12de 100644
 --- a/smali/b0/Z.smali
 +++ b/smali/b0/Z.smali
-@@ -352,6 +352,19 @@
+@@ -352,6 +352,39 @@
  
      if-eqz v0, :cond_1
  
-+    invoke-static {}, Lcom/android/camera/data/data/j;->a0()Z
++    invoke-static {}, LZ/a;->a()Lb0/Y0;
 +
-+    move-result v3
++    move-result-object v3
 +
-+    if-eqz v3, :cond_forced_jpeg
++    const-class v0, Lb0/h0;
 +
-+    invoke-static {}, Lcom/android/camera/data/data/j;->A()Z
++    invoke-virtual {v3, v0}, LU9/b;->v(Ljava/lang/Class;)Ljava/lang/Object;
 +
-+    move-result v3
++    move-result-object v3
 +
-+    if-eqz v3, :cond_1
++    check-cast v3, Lb0/h0;
++
++    invoke-virtual {v3, p1}, Lb0/h0;->getComponentValue(I)Ljava/lang/String;
++
++    move-result-object v3
++
++    const-string v0, "OFF"
++
++    invoke-virtual {v0, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v0
++
++    if-nez v0, :cond_forced_jpeg
++
++    const-string v0, "REARx7"
++
++    invoke-virtual {v0, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v0
++
++    if-eqz v0, :cond_1
 +
 +    :cond_forced_jpeg
      return-object v2
