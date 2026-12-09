@@ -1,0 +1,606 @@
+From a62f14902f91424f684308dbdb4c5f0b5da7e30b Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:10:01 +0100
+Subject: [PATCH] Make front screen flash full-screen pure white at max
+ brightness
+
+On nuwa, front Fill Light (mode 104 / ScreenHalo) only drew a hollow
+border ring at 80% alpha (0xcc, appearing greyish over dark viewfinder)
+and 62.7% brightness (0.627451 / 160), and never filled the full screen
+on capture because isNeedIncreaseBrightnessWithHalo (L2) is false.
+
+Add FlashHaloView.setFullScreenFlash(Z) invoked from Z5/V on mode 104
+capture start (applyType 3/6) and end (applyType 7) to paint the entire
+view pure #FFFFFFFF white during exposure, raise halo and screen light
+brightness (LY/a.a and LZ5/e.T) to 1.0f / 255, and set preview halo
+alpha to opaque 0xff.
+---
+ smali/Y/a.smali                               |   2 +-
+ smali_classes2/Z5/V.smali                     | 180 ++++++++++--------
+ smali_classes2/Z5/e.smali                     |   2 +
+ .../fragment/halo/FragmentHaloBase.smali      |   4 +-
+ .../com/android/camera/ui/FlashHaloView.smali |  66 +++++++
+ 5 files changed, 173 insertions(+), 81 deletions(-)
+
+diff --git a/smali/Y/a.smali b/smali/Y/a.smali
+index c96e382..9f504b9 100644
+--- a/smali/Y/a.smali
++++ b/smali/Y/a.smali
+@@ -759,7 +759,7 @@
+ 
+     iput v0, p0, LY/a;->d:I
+ 
+-    iget p0, p0, LY/a;->c:F
++    const/high16 p0, 0x3f800000    # 1.0f
+ 
+     int-to-float v0, v0
+ 
+diff --git a/smali_classes2/Z5/V.smali b/smali_classes2/Z5/V.smali
+index bb366c2..9eb1b66 100644
+--- a/smali_classes2/Z5/V.smali
++++ b/smali_classes2/Z5/V.smali
+@@ -4055,29 +4055,29 @@
+     move v7, v5
+ 
+     :goto_a
+-    if-eqz v6, :cond_2b
++    if-eqz v6, :cond_2e
+ 
+-    if-eq v6, v5, :cond_2a
++    if-eq v6, v5, :cond_2d
+ 
+     const/4 v8, 0x2
+ 
+-    if-eq v6, v8, :cond_28
++    if-eq v6, v8, :cond_2b
+ 
+     const/4 v8, 0x3
+ 
+-    if-eq v6, v8, :cond_27
++    if-eq v6, v8, :cond_2a
+ 
+     const/16 v4, 0x65
+ 
+-    if-eq v6, v4, :cond_20
++    if-eq v6, v4, :cond_23
+ 
+-    if-eq v6, v3, :cond_1f
++    if-eq v6, v3, :cond_22
+ 
+     const/4 v3, 0x0
+ 
+     packed-switch v6, :pswitch_data_0
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+     :pswitch_0
+     sget-object v2, Landroid/hardware/camera2/CaptureRequest;->CONTROL_AE_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+@@ -4104,7 +4104,7 @@
+ 
+     move-result v2
+ 
+-    if-eqz v2, :cond_2d
++    if-eqz v2, :cond_30
+ 
+     invoke-static {}, LZ/a;->j()Lf0/q0;
+ 
+@@ -4238,7 +4238,7 @@
+ 
+     invoke-virtual {v0, v1, v2, v4}, Lcom/android/camera2/compat/MiCameraCompatBaseImpl;->applyFrontSoftLightLightModeParameter(Landroid/hardware/camera2/CaptureRequest$Builder;Ljava/util/Set;Ljava/lang/Integer;)V
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+     :pswitch_7
+     iget-object v0, v0, LZ5/V;->F:LZ5/D;
+@@ -4273,7 +4273,7 @@
+ 
+     invoke-static {v1, v0, v2, v3}, Ln6/N;->b(Landroid/hardware/camera2/CaptureRequest$Builder;Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;Z)V
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+     :goto_e
+     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->FLASH_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+@@ -4282,7 +4282,7 @@
+ 
+     invoke-static {v1, v0, v4, v3}, Ln6/N;->b(Landroid/hardware/camera2/CaptureRequest$Builder;Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;Z)V
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+     :pswitch_8
+     move-object/from16 v4, v20
+@@ -4309,7 +4309,7 @@
+     :catchall_0
+     move-exception v0
+ 
+-    goto :goto_13
++    goto :goto_14
+ 
+     :cond_19
+     :goto_f
+@@ -4317,75 +4317,101 @@
+     :try_end_0
+     .catchall {:try_start_0 .. :try_end_0} :catchall_0
+ 
++    const/4 v0, 0x6
++
++    if-eq v2, v0, :cond_1a
++
++    const/4 v0, 0x3
++
++    if-ne v2, v0, :cond_1b
++
++    :cond_1a
++    const/4 v0, 0x1
++
++    invoke-static {v0}, Lcom/android/camera/ui/FlashHaloView;->setFullScreenFlash(Z)V
++
++    goto :goto_10
++
++    :cond_1b
++    const/4 v0, 0x7
++
++    if-ne v2, v0, :cond_1c
++
++    const/4 v0, 0x0
++
++    invoke-static {v0}, Lcom/android/camera/ui/FlashHaloView;->setFullScreenFlash(Z)V
++
++    :cond_1c
++    :goto_10
+     iget-object v0, v9, Lu7/b;->e:L릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢;
+ 
+     invoke-virtual {v0}, L릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢;->L2()Z
+ 
+     move-result v0
+ 
+-    if-eqz v0, :cond_1a
++    if-eqz v0, :cond_1d
+ 
+-    if-nez v3, :cond_1b
++    if-nez v3, :cond_1e
+ 
+-    :cond_1a
++    :cond_1d
+     const/4 v2, 0x0
+ 
+-    goto :goto_12
++    goto :goto_13
+ 
+-    :cond_1b
++    :cond_1e
+     invoke-static {}, LZ5/e;->T()I
+ 
+     move-result v0
+ 
+     const/4 v5, 0x6
+ 
+-    if-eq v2, v5, :cond_1d
++    if-eq v2, v5, :cond_20
+ 
+     const/4 v5, 0x3
+ 
+-    if-ne v2, v5, :cond_1c
++    if-ne v2, v5, :cond_1f
+ 
+-    goto :goto_10
++    goto :goto_11
+ 
+-    :cond_1c
++    :cond_1f
+     const/4 v5, 0x7
+ 
+-    if-ne v2, v5, :cond_1e
++    if-ne v2, v5, :cond_21
+ 
+     invoke-static {}, Lcom/android/camera/module/P;->o()Z
+ 
+     move-result v0
+ 
+-    if-nez v0, :cond_1e
++    if-nez v0, :cond_21
+ 
+     invoke-interface {v3}, LZ5/a$k;->a()V
+ 
+-    goto :goto_11
++    goto :goto_12
+ 
+-    :cond_1d
+-    :goto_10
++    :cond_20
++    :goto_11
+     invoke-interface {v3}, LZ5/a$k;->b()V
+ 
+     invoke-static {v1, v0, v13}, LZ5/H;->t0(Landroid/hardware/camera2/CaptureRequest$Builder;ILZ5/d;)V
+ 
+-    :cond_1e
+-    :goto_11
++    :cond_21
++    :goto_12
+     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->FLASH_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+ 
+     const/4 v2, 0x0
+ 
+     invoke-static {v1, v0, v4, v2}, Ln6/N;->b(Landroid/hardware/camera2/CaptureRequest$Builder;Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;Z)V
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+-    :goto_12
++    :goto_13
+     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->FLASH_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+ 
+     invoke-static {v1, v0, v4, v2}, Ln6/N;->b(Landroid/hardware/camera2/CaptureRequest$Builder;Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;Z)V
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+-    :goto_13
++    :goto_14
+     :try_start_1
+     monitor-exit v5
+     :try_end_1
+@@ -4406,13 +4432,13 @@
+ 
+     invoke-static {v10, v0, v1}, Lcom/android/camera/log/Log;->d(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
+ 
+-    if-eqz v14, :cond_2d
++    if-eqz v14, :cond_30
+ 
+     invoke-interface {v14}, LZ5/a$l;->b()V
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+-    :cond_1f
++    :cond_22
+     move-object/from16 v4, v20
+ 
+     const/4 v2, 0x0
+@@ -4431,14 +4457,14 @@
+ 
+     invoke-static {v1, v0, v4, v2}, Ln6/N;->b(Landroid/hardware/camera2/CaptureRequest$Builder;Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;Z)V
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+-    :cond_20
+-    if-eqz v14, :cond_2d
++    :cond_23
++    if-eqz v14, :cond_30
+ 
+     const/4 v3, 0x6
+ 
+-    if-ne v2, v3, :cond_23
++    if-ne v2, v3, :cond_26
+ 
+     iget-object v3, v0, LZ5/V;->z:LZ5/V$k;
+ 
+@@ -4446,26 +4472,26 @@
+ 
+     move-result-object v3
+ 
+-    if-nez v3, :cond_22
++    if-nez v3, :cond_25
+ 
+-    :cond_21
++    :cond_24
+     const/4 v3, 0x0
+ 
+-    goto :goto_14
++    goto :goto_15
+ 
+-    :cond_22
++    :cond_25
+     invoke-static {v3}, LZ5/J;->b(Landroid/hardware/camera2/CaptureResult;)Lo6/c;
+ 
+     move-result-object v3
+ 
+-    if-eqz v3, :cond_21
++    if-eqz v3, :cond_24
+ 
+     iget v3, v3, Lo6/c;->d:I
+ 
+-    :goto_14
++    :goto_15
+     iput v3, v0, LZ5/V;->L:I
+ 
+-    :cond_23
++    :cond_26
+     const-string v3, "camera_screen_light_wb"
+ 
+     iget v4, v0, LZ5/V;->L:I
+@@ -4522,26 +4548,26 @@
+ 
+     const/4 v6, 0x6
+ 
+-    if-eq v2, v6, :cond_26
++    if-eq v2, v6, :cond_29
+ 
+     const/4 v6, 0x3
+ 
+-    if-ne v2, v6, :cond_24
++    if-ne v2, v6, :cond_27
+ 
+-    goto :goto_15
++    goto :goto_16
+ 
+-    :cond_24
++    :cond_27
+     const/4 v6, 0x7
+ 
+-    if-ne v2, v6, :cond_2d
++    if-ne v2, v6, :cond_30
+ 
+-    if-nez v5, :cond_25
++    if-nez v5, :cond_28
+ 
+     invoke-interface {v14}, LZ5/a$l;->b()V
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+-    :cond_25
++    :cond_28
+     new-instance v1, LA3/i2;
+ 
+     const/16 v2, 0xa
+@@ -4552,17 +4578,17 @@
+ 
+     invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+-    :cond_26
+-    :goto_15
++    :cond_29
++    :goto_16
+     invoke-interface {v14, v3, v4}, LZ5/a$l;->a(II)V
+ 
+     invoke-static {v1, v4, v13}, LZ5/H;->t0(Landroid/hardware/camera2/CaptureRequest$Builder;ILZ5/d;)V
+ 
+-    goto/16 :goto_17
++    goto/16 :goto_18
+ 
+-    :cond_27
++    :cond_2a
+     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->CONTROL_AE_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+ 
+     const/4 v2, 0x2
+@@ -4585,10 +4611,10 @@
+ 
+     invoke-static {v1, v0, v2, v3}, Ln6/N;->b(Landroid/hardware/camera2/CaptureRequest$Builder;Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;Z)V
+ 
+-    goto :goto_17
++    goto :goto_18
+ 
+-    :cond_28
+-    if-eqz v13, :cond_29
++    :cond_2b
++    if-eqz v13, :cond_2c
+ 
+     sget-object v3, Ln6/o;->A0:Ln6/M;
+ 
+@@ -4600,7 +4626,7 @@
+ 
+     move-result v3
+ 
+-    if-eqz v3, :cond_29
++    if-eqz v3, :cond_2c
+ 
+     invoke-static {}, Lcom/android/camera2/compat/MiCameraCompat;->instance()Lcom/android/camera2/compat/MiCameraCompatBaseImpl;
+ 
+@@ -4608,7 +4634,7 @@
+ 
+     invoke-virtual {v3, v1, v4}, Lcom/android/camera2/compat/MiCameraCompatBaseImpl;->applySnapshotTorch(Landroid/hardware/camera2/CaptureRequest$Builder;Z)V
+ 
+-    :cond_29
++    :cond_2c
+     sget-object v3, Landroid/hardware/camera2/CaptureRequest;->CONTROL_AE_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+ 
+     xor-int/lit8 v4, v7, 0x1
+@@ -4635,15 +4661,15 @@
+ 
+     move-result v0
+ 
+-    if-eqz v0, :cond_2d
++    if-eqz v0, :cond_30
+ 
+-    if-ne v2, v5, :cond_2d
++    if-ne v2, v5, :cond_30
+ 
+     invoke-virtual {v9}, Lu7/b;->q0()V
+ 
+-    goto :goto_17
++    goto :goto_18
+ 
+-    :cond_2a
++    :cond_2d
+     :pswitch_a
+     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->CONTROL_AE_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+ 
+@@ -4665,22 +4691,22 @@
+ 
+     invoke-static {v1, v0, v2, v3}, Ln6/N;->b(Landroid/hardware/camera2/CaptureRequest$Builder;Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;Z)V
+ 
+-    goto :goto_17
++    goto :goto_18
+ 
+-    :cond_2b
++    :cond_2e
+     move-object/from16 v4, v20
+ 
+     const/4 v3, 0x0
+ 
+-    if-eqz v7, :cond_2c
++    if-eqz v7, :cond_2f
+ 
+     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->CONTROL_AE_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+ 
+     invoke-static {v1, v0, v4, v3}, Ln6/N;->b(Landroid/hardware/camera2/CaptureRequest$Builder;Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;Z)V
+ 
+-    goto :goto_16
++    goto :goto_17
+ 
+-    :cond_2c
++    :cond_2f
+     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->CONTROL_AE_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+ 
+     invoke-static {v5}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+@@ -4689,17 +4715,15 @@
+ 
+     invoke-static {v1, v0, v2, v3}, Ln6/N;->b(Landroid/hardware/camera2/CaptureRequest$Builder;Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;Z)V
+ 
+-    :goto_16
++    :goto_17
+     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->FLASH_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+ 
+     invoke-static {v1, v0, v4, v3}, Ln6/N;->b(Landroid/hardware/camera2/CaptureRequest$Builder;Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;Z)V
+ 
+-    :cond_2d
+-    :goto_17
++    :cond_30
++    :goto_18
+     return-void
+ 
+-    nop
+-
+     :pswitch_data_0
+     .packed-switch 0x67
+         :pswitch_9
+diff --git a/smali_classes2/Z5/e.smali b/smali_classes2/Z5/e.smali
+index 9a2ec05..86a1f15 100644
+--- a/smali_classes2/Z5/e.smali
++++ b/smali_classes2/Z5/e.smali
+@@ -7041,6 +7041,8 @@
+     move-result v1
+ 
+     :cond_4
++    const/16 v1, 0xff
++
+     return v1
+ .end method
+ 
+diff --git a/smali_classes2/com/android/camera/fragment/halo/FragmentHaloBase.smali b/smali_classes2/com/android/camera/fragment/halo/FragmentHaloBase.smali
+index d989c9b..6d92c25 100644
+--- a/smali_classes2/com/android/camera/fragment/halo/FragmentHaloBase.smali
++++ b/smali_classes2/com/android/camera/fragment/halo/FragmentHaloBase.smali
+@@ -110,7 +110,7 @@
+ 
+     iget-object v0, p0, Lcom/android/camera/fragment/halo/FragmentHaloBase;->a:Lcom/android/camera/ui/FlashHaloView;
+ 
+-    const/16 v1, 0xcc
++    const/16 v1, 0xff
+ 
+     invoke-virtual {v0, v1, p1}, Lcom/android/camera/ui/FlashHaloView;->i(II)V
+ 
+@@ -225,7 +225,7 @@
+ 
+     iget-object v1, p0, Lcom/android/camera/fragment/halo/FragmentHaloBase;->a:Lcom/android/camera/ui/FlashHaloView;
+ 
+-    const/16 v3, 0xcc
++    const/16 v3, 0xff
+ 
+     invoke-virtual {v1, v3, v2}, Lcom/android/camera/ui/FlashHaloView;->i(II)V
+ 
+diff --git a/smali_classes2/com/android/camera/ui/FlashHaloView.smali b/smali_classes2/com/android/camera/ui/FlashHaloView.smali
+index 8c7b9cb..47823df 100644
+--- a/smali_classes2/com/android/camera/ui/FlashHaloView.smali
++++ b/smali_classes2/com/android/camera/ui/FlashHaloView.smali
+@@ -6,6 +6,18 @@
+ # static fields
+ .field public static final q0:I
+ 
++.field public static volatile sFullScreenFlash:Z
++
++.field public static sInstance:Ljava/lang/ref/WeakReference;
++    .annotation system Ldalvik/annotation/Signature;
++        value = {
++            "Ljava/lang/ref/WeakReference<",
++            "Lcom/android/camera/ui/FlashHaloView;",
++            ">;"
++        }
++    .end annotation
++.end field
++
+ 
+ # instance fields
+ .field public g0:Z
+@@ -71,6 +83,12 @@
+ 
+     iput-object p1, p0, Lcom/android/camera/ui/FlashHaloView;->l0:[F
+ 
++    new-instance p1, Ljava/lang/ref/WeakReference;
++
++    invoke-direct {p1, p0}, Ljava/lang/ref/WeakReference;-><init>(Ljava/lang/Object;)V
++
++    sput-object p1, Lcom/android/camera/ui/FlashHaloView;->sInstance:Ljava/lang/ref/WeakReference;
++
+     return-void
+ 
+     nop
+@@ -269,9 +287,57 @@
+     return-void
+ .end method
+ 
++.method public static setFullScreenFlash(Z)V
++    .locals 3
++
++    sput-boolean p0, Lcom/android/camera/ui/FlashHaloView;->sFullScreenFlash:Z
++
++    const-string v0, "setFullScreenFlash: "
++
++    invoke-static {v0, p0}, LA/Q;->d(Ljava/lang/String;Z)Ljava/lang/String;
++
++    move-result-object v0
++
++    const/4 v1, 0x0
++
++    new-array v1, v1, [Ljava/lang/Object;
++
++    const-string v2, "FlashHaloView"
++
++    invoke-static {v2, v0, v1}, Lcom/android/camera/log/Log;->d(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
++
++    sget-object v0, Lcom/android/camera/ui/FlashHaloView;->sInstance:Ljava/lang/ref/WeakReference;
++
++    if-eqz v0, :cond_0
++
++    invoke-virtual {v0}, Ljava/lang/ref/Reference;->get()Ljava/lang/Object;
++
++    move-result-object v0
++
++    check-cast v0, Lcom/android/camera/ui/FlashHaloView;
++
++    if-eqz v0, :cond_0
++
++    invoke-virtual {v0}, Landroid/view/View;->postInvalidate()V
++
++    :cond_0
++    return-void
++.end method
++
+ .method public final onDraw(Landroid/graphics/Canvas;)V
+     .locals 2
+ 
++    sget-boolean v0, Lcom/android/camera/ui/FlashHaloView;->sFullScreenFlash:Z
++
++    if-eqz v0, :cond_not_fs
++
++    const/4 v0, -0x1
++
++    invoke-virtual {p1, v0}, Landroid/graphics/Canvas;->drawColor(I)V
++
++    return-void
++
++    :cond_not_fs
+     invoke-super {p0, p1}, Lcom/android/camera/ui/ShapeBackGroundView;->onDraw(Landroid/graphics/Canvas;)V
+ 
+     iget-boolean v0, p0, Lcom/android/camera/ui/FlashHaloView;->g0:Z
+-- 
+2.56.0
+

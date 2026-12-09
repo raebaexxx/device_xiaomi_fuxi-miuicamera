@@ -1,0 +1,123 @@
+From 121e0eda0244c25c1f97c6ade1f8cdbcfde9d24a Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 00:20:46 +0100
+Subject: [PATCH] Add toggle to always apply HDR when On
+
+Add an opt-in "Always apply HDR when On" (pref_camera_force_hdr_on_key, default false) toggle under Photo settings in CameraCapturePreferenceFragment. When OFF (default), HDR On ("normal"/"on") maps to HDR-AUTO (2) in HDRManager for hdrChecker.status and hdrMode, preserving stock semi-auto behavior; when ON, it sends HDR-ON (1) so the native HDR checker forces detection while still honoring flash, motion, and thermal blocks.
+---
+ res/values/public.xml                         |  2 ++
+ res/values/strings.xml                        |  2 ++
+ .../CameraCapturePreferenceFragment.smali     | 14 ++++++++
+ smali_classes2/y3/a.smali                     | 34 +++++++++++++++++++
+ smali_classes4/P9/f.smali                     |  4 +++
+ 5 files changed, 56 insertions(+)
+
+diff --git a/res/values/public.xml b/res/values/public.xml
+index 7e614e20..b74cbaee 100644
+--- a/res/values/public.xml
++++ b/res/values/public.xml
+@@ -18734,6 +18734,8 @@
+     <public type="string" name="f" id="0x7f1412d3" />
+     <public type="string" name="h5h" id="0x7f1412d5" />
+     <public type="string" name="video_quality_sub_32k" id="0x7f1412d6" />
++    <public type="string" name="pref_camera_force_hdr_on_title" id="0x7f1412d7" />
++    <public type="string" name="pref_camera_force_hdr_on_summary" id="0x7f1412d8" />
+     <public type="style" name="h5i" id="0x7f150000" />
+     <public type="style" name="h5j" id="0x7f150001" />
+     <public type="style" name="h5k" id="0x7f150002" />
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 35038e67..0b5c0bc3 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -3202,4 +3202,6 @@ EV"</string>
+     <string name="f">Update</string>
+     <string name="h5h">mm</string>
+     <string name="video_quality_sub_32k">3.2K</string>
++    <string name="pref_camera_force_hdr_on_title">Always apply HDR when On</string>
++    <string name="pref_camera_force_hdr_on_summary">Force multi-frame HDR whenever HDR is set to On instead of auto scene detection</string>
+ </resources>
+diff --git a/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali b/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
+index bb7fd974..a1f7b191 100644
+--- a/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
++++ b/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
+@@ -1107,6 +1107,20 @@
+     invoke-virtual {p0, v1, v0, v3, v2}, Lcom/android/camera/fragment/settings/BasePreferenceFragment;->Oc(Landroidx/preference/PreferenceCategory;Ljava/lang/String;II)V
+ 
+     :cond_30
++    const v7, 0x7f1412d7
++
++    const v8, 0x7f1412d8
++
++    const-string v5, "pref_camera_force_hdr_on_key"
++
++    const/4 v6, 0x0
++
++    move-object v3, p0
++
++    move-object v4, v1
++
++    invoke-virtual/range {v3 .. v8}, Lcom/android/camera/fragment/settings/BasePreferenceFragment;->nc(Landroidx/preference/PreferenceGroup;Ljava/lang/String;ZII)Landroidx/preference/CheckBoxPreference;
++
+     invoke-virtual {v1}, Landroidx/preference/PreferenceGroup;->getPreferenceCount()I
+ 
+     move-result v0
+diff --git a/smali_classes2/y3/a.smali b/smali_classes2/y3/a.smali
+index b21e70a1..6939ab15 100644
+--- a/smali_classes2/y3/a.smali
++++ b/smali_classes2/y3/a.smali
+@@ -1488,6 +1488,40 @@
+ 
+     :cond_19
+     :goto_a
++    const-string v2, "normal"
++
++    invoke-virtual {v2, v8}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v2
++
++    if-nez v2, :cond_check_force_hdr
++
++    const-string v2, "on"
++
++    invoke-virtual {v2, v8}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v2
++
++    if-eqz v2, :cond_hdr_value_ready
++
++    :cond_check_force_hdr
++    invoke-static {}, LZ/a;->g()Le0/p;
++
++    move-result-object v2
++
++    const-string v3, "pref_camera_force_hdr_on_key"
++
++    const/4 v4, 0x0
++
++    invoke-virtual {v2, v3, v4}, LU9/a;->g(Ljava/lang/String;Z)Z
++
++    move-result v2
++
++    if-nez v2, :cond_hdr_value_ready
++
++    move-object v8, v14
++
++    :cond_hdr_value_ready
+     invoke-interface {v7}, Ls3/j;->O()LZ5/D;
+ 
+     move-result-object v2
+diff --git a/smali_classes4/P9/f.smali b/smali_classes4/P9/f.smali
+index 7ff785d8..3b5fe78d 100644
+--- a/smali_classes4/P9/f.smali
++++ b/smali_classes4/P9/f.smali
+@@ -9151,3 +9151,7 @@
+ .field public static final zoom_ring_item_focal_length:I = 0x7f1412d5
+ 
+ .field public static final pref_video_quality_sub_32k_new:I = 0x7f1412d6
++
++.field public static final pref_camera_force_hdr_on_title:I = 0x7f1412d7
++
++.field public static final pref_camera_force_hdr_on_summary:I = 0x7f1412d8
+-- 
+2.56.0
+

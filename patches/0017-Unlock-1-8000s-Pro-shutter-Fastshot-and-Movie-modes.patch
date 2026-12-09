@@ -1,0 +1,48 @@
+From a869eea5ff72b71d19e4250d71ebc1934fe41d2b Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 17:58:18 +0100
+Subject: [PATCH 17/18] Unlock 1/8000s Pro shutter, Fastshot, and Movie modes
+
+Override Nuwa.k1() to allow 1/8000s (125000 ns) Pro shutter speeds instead of capping at 1/4000s (250000 ns), enable Nuwa.k3() for Fastshot (Street) mode, and enable Nuwa.a2() for Movie (Cinematic) mode.
+---
+ smali_classes2/蔕蔙蔛蕘蔛蔟蕘蔒蔓蔀蔟蔕蔓蕘蔸蔃蔁蔗.smali | 24 +++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/smali_classes2/蔕蔙蔛蕘蔛蔟蕘蔒蔓蔀蔟蔕蔓蕘蔸蔃蔁蔗.smali b/smali_classes2/蔕蔙蔛蕘蔛蔟蕘蔒蔓蔀蔟蔕蔓蕘蔸蔃蔁蔗.smali
+index 50a08720..6c2cb6a7 100644
+--- a/smali_classes2/蔕蔙蔛蕘蔛蔟蕘蔒蔓蔀蔟蔕蔓蕘蔸蔃蔁蔗.smali
++++ b/smali_classes2/蔕蔙蔛蕘蔛蔟蕘蔒蔓蔀蔟蔕蔓蕘蔸蔃蔁蔗.smali
+@@ -2251,6 +2251,30 @@
+     return-wide v0
+ .end method
+ 
++.method public final a2()Z
++    .locals 0
++
++    const/4 p0, 0x1
++
++    return p0
++.end method
++
++.method public final k1()Ljava/lang/String;
++    .locals 0
++
++    const-string p0, "167:125000:30000000000;180:125000:125000000;164:125000:125000000;169:125000:30000000000"
++
++    return-object p0
++.end method
++
++.method public final k3()Z
++    .locals 0
++
++    const/4 p0, 0x1
++
++    return p0
++.end method
++
+ .method public final y7()Z
+     .locals 0
+ 
+-- 
+2.56.0
+

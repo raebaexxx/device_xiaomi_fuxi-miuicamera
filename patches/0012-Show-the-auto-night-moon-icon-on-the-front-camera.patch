@@ -1,0 +1,58 @@
+From f680fbc3e8ad2cc8f71b24b72eccaf2f212a2a9b Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 15:58:23 +0100
+Subject: [PATCH] Show the auto night moon icon on the front camera
+
+The SuperNight ASD evaluator skips enabling UI callbacks (this.u) when
+LZ5/e.Q0(caps) indicates the front camera, and even with that gate
+bypassed, Common.R() and LC3/s0.u require predicted SuperNight exposure
+to exceed 1000 ms (0x3e8). In dark scenes the front camera reports 998 ms
+(xiaomi.ai.misd.SuperNightCaptureExpTime), so 998 > 1000 evaluates false
+and LA3/H1 hides bottom tip 4 ("Auto night mode: On").
+
+Ignore the front-camera gate in LC3/s0.g() and lower the threshold from
+1000 ms (0x3e8) to 800 ms (0x320) in Common.R() and LC3/s0.u, matching
+other device overrides.
+---
+ smali_classes2/릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢.smali | 2 +-
+ smali_classes2/C3/s0.smali                         | 4 ++--
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/smali_classes2/릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢.smali b/smali_classes2/릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢.smali
+index 4352318..8ccd374 100644
+--- a/smali_classes2/릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢.smali
++++ b/smali_classes2/릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢.smali
+@@ -1508,7 +1508,7 @@
+ .method public R()I
+     .locals 0
+ 
+-    const/16 p0, 0x3e8
++    const/16 p0, 0x320
+ 
+     return p0
+ .end method
+diff --git a/smali_classes2/C3/s0.smali b/smali_classes2/C3/s0.smali
+index 3a57347..39c87b0 100644
+--- a/smali_classes2/C3/s0.smali
++++ b/smali_classes2/C3/s0.smali
+@@ -668,7 +668,7 @@
+ 
+     invoke-static {v2}, LZ5/e;->Q0(LZ5/d;)Z
+ 
+-    move-result v2
++    const/4 v2, 0x1
+ 
+     const/4 v4, 0x0
+ 
+@@ -1089,7 +1089,7 @@
+ 
+     iget-object v3, p0, LC3/s0;->i:Lo6/e;
+ 
+-    const/16 v4, 0x3e8
++    const/16 v4, 0x320
+ 
+     if-eqz v3, :cond_6
+ 
+-- 
+2.56.0
+

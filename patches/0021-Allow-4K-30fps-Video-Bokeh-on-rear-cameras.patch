@@ -1,0 +1,50 @@
+From 3f1a9c5d7e2b4a6081c3d5e7f9a1b2c4d6e8f0a1 Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 03:50:00 +0100
+Subject: [PATCH] Allow 4K 30fps Video Bokeh on rear cameras
+
+Portrait video was capped at 1080p because the app read the video bokeh
+size list from a capability key that the HAL never publishes
+(com.xiaomi.camera.supportedfeatures.videoBokeh.sizeInfo). Read the
+supported quality list from com.xiaomi.capabilities.videoBokeh.supportedQuality
+instead, which follows the VideoBokehConfigurations override setting, and stop
+switching Bokeh off when 4K is picked in the video quality menu. The 60fps
+and 8K exclusions stay in place.
+---
+ smali/b0/j0.smali          | 2 +-
+ smali_classes2/A3/J0.smali | 6 ------
+ 2 files changed, 1 insertion(+), 7 deletions(-)
+
+diff --git a/smali/b0/j0.smali b/smali/b0/j0.smali
+index 1e120fd..910d9d6 100644
+--- a/smali/b0/j0.smali
++++ b/smali/b0/j0.smali
+@@ -4564,7 +4564,7 @@
+ 
+     if-nez v3, :cond_1d
+ 
+-    sget-object v3, Ln6/j;->h:Ln6/M;
++    sget-object v3, Ln6/j;->d:Ln6/M;
+ 
+     invoke-virtual {v3}, Ln6/M;->b()Ljava/lang/String;
+ 
+diff --git a/smali_classes2/A3/J0.smali b/smali_classes2/A3/J0.smali
+index 5c05536..bc31efd 100644
+--- a/smali_classes2/A3/J0.smali
++++ b/smali_classes2/A3/J0.smali
+@@ -4547,12 +4547,6 @@
+ 
+     invoke-static {v8, v3}, Lcom/android/camera/data/data/z;->v0(IZ)V
+ 
+-    invoke-virtual/range {p0 .. p0}, LA3/J0;->Gb()V
+-
+-    invoke-static {v3}, Lcom/android/camera/data/data/h;->u1(I)V
+-
+-    invoke-static {}, LA3/J0;->sa()V
+-
+     iget-object v2, v2, Lu7/b;->e:L릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢;
+ 
+     invoke-virtual {v2}, L릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢;->M1()Z
+-- 
+2.47.0
+

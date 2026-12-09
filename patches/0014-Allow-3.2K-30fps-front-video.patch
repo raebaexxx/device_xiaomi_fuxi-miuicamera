@@ -1,0 +1,539 @@
+From 51e0d65f2e0f9a0a9fafbf8534e3923b5616a080 Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 16:38:53 +0100
+Subject: [PATCH] Allow 3.2K 30fps front video
+
+The front camera sensor also advertises 3200x1800 at 30fps in its stream configuration list, above 2560x1440 (2K).
+
+Add quality "9" (0x91e / 0x900) for 3.2K 30fps on the front camera when 3200x1800 is supported and the quality cap is unrestricted (0x800 -> 0x900), alongside the existing 720P, 1080P, and 2K options without affecting rear modes. Map quality 9 to CamcorderProfile 1010 in h.f() and override dimensions to 3200x1800 at 45 Mbps for front camera quality 9 in C.l(), add "3.2K" strings and matching vector drawables (unshadowed and shadowed) pinned in public.xml and P9, and wire them through ComponentConfigVideoQuality, ComponentConfigVideoSubQuality, d1, and c4/k,l,m.
+---
+ res/drawable/ic_top_bar_quality_3_2k_ox.xml   |  9 +++
+ res/drawable/ic_top_config_quality_3_2k.xml   |  8 ++
+ res/values/public.xml                         |  3 +
+ res/values/strings.xml                        |  1 +
+ smali/b0/d1.smali                             |  9 +++
+ smali/b0/j0.smali                             | 67 ++++++++++++++++
+ smali/b0/l0.smali                             | 78 +++++++++++++++++++
+ smali/com/android/camera/data/data/h.smali    |  5 ++
+ smali_classes2/c4/k.smali                     | 24 ++++++
+ smali_classes2/c4/l.smali                     | 24 ++++++
+ smali_classes2/c4/m.smali                     | 24 ++++++
+ .../com/android/camera/module/video/C.smali   | 29 +++++++
+ smali_classes4/P9/c.smali                     |  4 +
+ smali_classes4/P9/f.smali                     |  2 +
+ 14 files changed, 287 insertions(+)
+ create mode 100644 res/drawable/ic_top_bar_quality_3_2k_ox.xml
+ create mode 100644 res/drawable/ic_top_config_quality_3_2k.xml
+
+diff --git a/res/drawable/ic_top_bar_quality_3_2k_ox.xml b/res/drawable/ic_top_bar_quality_3_2k_ox.xml
+new file mode 100644
+index 0000000..3349bbb
+--- /dev/null
++++ b/res/drawable/ic_top_bar_quality_3_2k_ox.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector android:height="40.0dp" android:width="40.0dp" android:viewportWidth="40.0" android:viewportHeight="40.0"
++  xmlns:android="http://schemas.android.com/apk/res/android">
++    <path android:fillColor="#ff000000" android:pathData="M4.4,24.88H10.02C10.381,24.88 10.541,24.79 10.616,24.716C10.69,24.642 10.78,24.481 10.78,24.12V21.68C10.78,21.319 10.69,21.159 10.616,21.084C10.541,21.01 10.381,20.92 10.02,20.92H5.88V18.2H10.02C10.381,18.2 10.541,18.11 10.616,18.036C10.69,17.961 10.78,17.801 10.78,17.44V15.88C10.78,15.519 10.69,15.359 10.616,15.284C10.541,15.21 10.381,15.12 10.02,15.12H4.9V12.4H10C11.112,12.4 12.057,12.679 12.719,13.341C13.382,14.003 13.66,14.948 13.66,16.06V17.52C13.66,18.19 13.445,18.783 12.984,19.244L12.708,19.52L12.984,19.796C13.445,20.257 13.66,20.85 13.66,21.52V23.94L13.653,24.24H16.4V22.6C16.4,21.677 16.601,20.871 17.068,20.242C17.538,19.61 18.226,19.226 19.064,19.055L22.164,18.235L22.184,18.231C22.415,18.186 22.525,18.102 22.587,18.022C22.653,17.934 22.719,17.775 22.719,17.48V15.88C22.719,15.519 22.629,15.359 22.555,15.284C22.48,15.21 22.32,15.12 21.959,15.12H16.9V12.4H21.939C23.052,12.4 23.996,12.679 24.658,13.341C25.321,14.003 25.599,14.948 25.599,16.06V17.36C25.599,18.282 25.398,19.089 24.931,19.718C24.46,20.35 23.773,20.733 22.935,20.905L19.835,21.725L19.815,21.729C19.584,21.774 19.474,21.858 19.412,21.938C19.346,22.026 19.28,22.185 19.28,22.48V24.88H25.599V27.6H4.4ZM10.02,25.48H5V27H10C12.04,27 13.06,25.98 13.06,23.94V21.52C13.06,20.987 12.893,20.553 12.56,20.22L11.86,19.52L12.56,18.82C12.893,18.487 13.06,18.053 13.06,17.52V16.06C13.06,14.02 12.04,13 10,13H5.5V14.52H10.02C10.927,14.52 11.38,14.973 11.38,15.88V17.44C11.38,18.347 10.927,18.8 10.02,18.8H6.48V20.32H10.02C10.927,20.32 11.38,20.773 11.38,21.68V24.12C11.38,25.027 10.927,25.48 10.02,25.48ZM14,24.84V27H16V24.84H14ZM17,27V22.6C17,20.92 17.733,19.933 19.2,19.64L22.299,18.82C22.979,18.687 23.319,18.24 23.319,17.48V15.88C23.319,14.973 22.866,14.52 21.959,14.52H17.5V13H21.939C23.979,13 24.999,14.02 24.999,16.06V17.36C24.999,19.04 24.266,20.027 22.799,20.32L19.7,21.14C19.02,21.273 18.68,21.72 18.68,22.48V25.48H24.999V27H17ZM32.658,27.6L29.922,21.75L29.34,22.673V27.6H26.4V12.4H29.34V17.456L32.588,12.4H35.906L31.703,19.035L35.969,27.6H32.658ZM31.016,19L34.816,13H32.916L28.74,19.5V13H27V27H28.74V22.5L30,20.5L33.04,27H35L31.016,19Z" android:fillAlpha="0.24" android:fillType="evenOdd" />
++    <path android:fillColor="#ffffffff" android:pathData="M10.02,25.48H5V27H10C12.04,27 13.06,25.98 13.06,23.94V21.52C13.06,20.987 12.893,20.553 12.56,20.22L11.86,19.52L12.56,18.82C12.893,18.487 13.06,18.053 13.06,17.52V16.06C13.06,14.02 12.04,13 10,13H5.5V14.52H10.02C10.927,14.52 11.38,14.973 11.38,15.88V17.44C11.38,18.347 10.927,18.8 10.02,18.8H6.48V20.32H10.02C10.927,20.32 11.38,20.773 11.38,21.68V24.12C11.38,25.027 10.927,25.48 10.02,25.48Z" />
++    <path android:fillColor="#ffffffff" android:pathData="M17,27V22.6C17,20.92 17.733,19.933 19.2,19.64L22.299,18.82C22.979,18.687 23.319,18.24 23.319,17.48V15.88C23.319,14.973 22.866,14.52 21.959,14.52H17.5V13H21.939C23.979,13 24.999,14.02 24.999,16.06V17.36C24.999,19.04 24.266,20.027 22.799,20.32L19.7,21.14C19.02,21.273 18.68,21.72 18.68,22.48V25.48H24.999V27H17Z" />
++    <path android:fillColor="#ffffffff" android:pathData="M30,20.5L33.04,27H35L31.016,19L34.816,13H32.916L28.74,19.5V13H27V27H28.74V22.5L30,20.5Z" />
++    <path android:fillColor="#ffffffff" android:pathData="M14,24.84V27H16V24.84H14Z" />
++</vector>
+diff --git a/res/drawable/ic_top_config_quality_3_2k.xml b/res/drawable/ic_top_config_quality_3_2k.xml
+new file mode 100644
+index 0000000..4d98b55
+--- /dev/null
++++ b/res/drawable/ic_top_config_quality_3_2k.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector android:height="40.0dp" android:width="40.0dp" android:viewportWidth="40.0" android:viewportHeight="40.0"
++  xmlns:android="http://schemas.android.com/apk/res/android">
++    <path android:fillColor="#ffffffff" android:pathData="M10.02,25.48H5V27H10C12.04,27 13.06,25.98 13.06,23.94V21.52C13.06,20.987 12.893,20.553 12.56,20.22L11.86,19.52L12.56,18.82C12.893,18.487 13.06,18.053 13.06,17.52V16.06C13.06,14.02 12.04,13 10,13H5.5V14.52H10.02C10.927,14.52 11.38,14.973 11.38,15.88V17.44C11.38,18.347 10.927,18.8 10.02,18.8H6.48V20.32H10.02C10.927,20.32 11.38,20.773 11.38,21.68V24.12C11.38,25.027 10.927,25.48 10.02,25.48Z" />
++    <path android:fillColor="#ffffffff" android:pathData="M17,27V22.6C17,20.92 17.733,19.933 19.2,19.64L22.299,18.82C22.979,18.687 23.319,18.24 23.319,17.48V15.88C23.319,14.973 22.866,14.52 21.959,14.52H17.5V13H21.939C23.979,13 24.999,14.02 24.999,16.06V17.36C24.999,19.04 24.266,20.027 22.799,20.32L19.7,21.14C19.02,21.273 18.68,21.72 18.68,22.48V25.48H24.999V27H17Z" />
++    <path android:fillColor="#ffffffff" android:pathData="M30,20.5L33.04,27H35L31.016,19L34.816,13H32.916L28.74,19.5V13H27V27H28.74V22.5L30,20.5Z" />
++    <path android:fillColor="#ffffffff" android:pathData="M14,24.84V27H16V24.84H14Z" />
++</vector>
+diff --git a/res/values/public.xml b/res/values/public.xml
+index 5ede1c2..7e614e2 100644
+--- a/res/values/public.xml
++++ b/res/values/public.xml
+@@ -11503,6 +11503,8 @@
+     <public type="drawable" name="workspace_style_delete" id="0x7f080deb" />
+     <public type="drawable" name="workspace_style_rename" id="0x7f080dec" />
+     <public type="drawable" name="workspace_style_share" id="0x7f080ded" />
++    <public type="drawable" name="ic_top_config_quality_3_2k" id="0x7f080dee" />
++    <public type="drawable" name="ic_top_bar_quality_3_2k_ox" id="0x7f080def" />
+     <public type="font" name="e6u" id="0x7f090000" />
+     <public type="font" name="e6v" id="0x7f090001" />
+     <public type="font" name="e6w" id="0x7f090002" />
+@@ -18731,6 +18733,7 @@
+     <public type="string" name="e" id="0x7f1412d2" />
+     <public type="string" name="f" id="0x7f1412d3" />
+     <public type="string" name="h5h" id="0x7f1412d5" />
++    <public type="string" name="video_quality_sub_32k" id="0x7f1412d6" />
+     <public type="style" name="h5i" id="0x7f150000" />
+     <public type="style" name="h5j" id="0x7f150001" />
+     <public type="style" name="h5k" id="0x7f150002" />
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index d054b36..35038e6 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -3201,4 +3201,5 @@ EV"</string>
+     <string name="e">Not now</string>
+     <string name="f">Update</string>
+     <string name="h5h">mm</string>
++    <string name="video_quality_sub_32k">3.2K</string>
+ </resources>
+diff --git a/smali/b0/d1.smali b/smali/b0/d1.smali
+index dec071d..0a0e40a 100644
+--- a/smali/b0/d1.smali
++++ b/smali/b0/d1.smali
+@@ -119,6 +119,10 @@
+ 
+     if-eq p0, v0, :cond_1
+ 
++    const/16 v0, 0x900
++
++    if-eq p0, v0, :cond_32k
++
+     const v0, 0xbb900
+ 
+     if-eq p0, v0, :cond_0
+@@ -146,6 +150,11 @@
+     const-string p0, "2K"
+ 
+     return-object p0
++
++    :cond_32k
++    const-string p0, "3.2K"
++
++    return-object p0
+ .end method
+ 
+ .method public static d(I)I
+diff --git a/smali/b0/j0.smali b/smali/b0/j0.smali
+index 44bacfb..9621617 100644
+--- a/smali/b0/j0.smali
++++ b/smali/b0/j0.smali
+@@ -335,6 +335,10 @@
+ 
+     if-eq p0, v0, :cond_2
+ 
++    const/16 v0, 0x91e
++
++    if-eq p0, v0, :cond_32k
++
+     const v0, 0xbb918
+ 
+     if-eq p0, v0, :cond_1
+@@ -597,6 +601,23 @@
+ 
+     goto/16 :goto_0
+ 
++    :cond_32k
++    sget p0, LP9/c;->ic_top_config_quality_3_2k:I
++
++    invoke-static {}, Lcom/xiaomi/camera/basic/Global;->getApplication()Landroid/app/Application;
++
++    move-result-object v0
++
++    sget v1, LP9/f;->pref_video_quality_sub_32k_new:I
++
++    invoke-virtual {v0, v1}, Landroid/app/Application;->getString(I)Ljava/lang/String;
++
++    move-result-object v0
++
++    const-string v1, "9"
++
++    goto/16 :goto_0
++
+     :goto_1
+     new-instance v3, Lcom/android/camera/data/data/d;
+ 
+@@ -3259,6 +3280,52 @@
+ 
+     :cond_c
+     :goto_3
++    const/4 v0, 0x1
++
++    if-ne p5, v0, :cond_no_32k
++
++    new-instance v0, Landroid/util/Size;
++
++    const/16 v1, 0xc80
++
++    const/16 v2, 0x708
++
++    invoke-direct {v0, v1, v2}, Landroid/util/Size;-><init>(II)V
++
++    invoke-interface {p2, v0}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
++
++    move-result v0
++
++    if-eqz v0, :cond_no_32k
++
++    if-eqz p3, :cond_check_32k
++
++    iget v0, p3, Lb0/d1$a;->b:I
++
++    const/16 v1, 0x800
++
++    if-ne v0, v1, :cond_check_32k
++
++    const/16 v0, 0x900
++
++    iput v0, p3, Lb0/d1$a;->b:I
++
++    :cond_check_32k
++    const/16 p0, 0x91e
++
++    invoke-static {p0, p3, p4}, Lb0/j0;->k(ILb0/d1$a;Ljava/util/List;)Z
++
++    move-result v0
++
++    if-eqz v0, :cond_no_32k
++
++    invoke-static {p0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
++
++    move-result-object p0
++
++    invoke-virtual {p1, p0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
++
++    :cond_no_32k
+     sget-boolean p0, Lu7/b;->i:Z
+ 
+     sget-object p0, Lu7/b$b;->a:Lu7/b;
+diff --git a/smali/b0/l0.smali b/smali/b0/l0.smali
+index def1e61..38326fb 100644
+--- a/smali/b0/l0.smali
++++ b/smali/b0/l0.smali
+@@ -370,6 +370,10 @@
+ 
+     if-eq v6, v11, :cond_9
+ 
++    const/16 v11, 0x900
++
++    if-eq v6, v11, :cond_32k
++
+     const v11, 0xbb900
+ 
+     if-eq v6, v11, :cond_8
+@@ -434,6 +438,49 @@
+ 
+     goto/16 :goto_7
+ 
++    :cond_32k
++    sget-object v6, Lc4/i;->a:Lc4/j;
++
++    const-string v11, "9"
++
++    invoke-interface {v6, v11, v8}, Lc4/j;->B(Ljava/lang/String;Z)I
++
++    move-result v13
++
++    invoke-interface {v6, v11, v5}, Lc4/j;->B(Ljava/lang/String;Z)I
++
++    move-result v6
++
++    invoke-static {}, Lcom/xiaomi/camera/basic/Global;->getApplication()Landroid/app/Application;
++
++    move-result-object v12
++
++    sget v14, LP9/f;->pref_video_quality_sub_32k_new:I
++
++    invoke-virtual {v12, v14}, Landroid/app/Application;->getString(I)Ljava/lang/String;
++
++    move-result-object v12
++
++    invoke-static {v10}, LE5/a;->i(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v10
++
++    invoke-static {}, Lcom/xiaomi/camera/basic/Global;->getApplication()Landroid/app/Application;
++
++    move-result-object v15
++
++    invoke-virtual {v15, v14}, Landroid/app/Application;->getString(I)Ljava/lang/String;
++
++    move-result-object v14
++
++    invoke-virtual {v10, v14}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    invoke-virtual {v10}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
++
++    move-result-object v10
++
++    goto :goto_6
++
+     :cond_9
+     sget-object v6, Lc4/i;->a:Lc4/j;
+ 
+@@ -821,6 +868,22 @@
+ 
+     goto :goto_0
+ 
++    :sswitch_32k
++    const-string v0, "9"
++
++    invoke-virtual {p0, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result p0
++
++    if-nez p0, :cond_32k_j
++
++    goto :goto_0
++
++    :cond_32k_j
++    const/4 p1, 0x5
++
++    goto :goto_0
++
+     :sswitch_0
+     const-string v0, "3001"
+ 
+@@ -906,6 +969,19 @@
+ 
+     goto :goto_1
+ 
++    :pswitch_32k
++    invoke-static {}, Lcom/xiaomi/camera/basic/Global;->getApplication()Landroid/app/Application;
++
++    move-result-object p0
++
++    sget p1, LP9/f;->pref_video_quality_sub_32k_new:I
++
++    invoke-virtual {p0, p1}, Landroid/app/Application;->getString(I)Ljava/lang/String;
++
++    move-result-object p0
++
++    goto :goto_1
++
+     :pswitch_0
+     invoke-static {}, Lcom/xiaomi/camera/basic/Global;->getApplication()Landroid/app/Application;
+ 
+@@ -978,6 +1054,7 @@
+         0x36 -> :sswitch_3
+         0x37 -> :sswitch_2
+         0x38 -> :sswitch_1
++        0x39 -> :sswitch_32k
+         0x17e91e -> :sswitch_0
+     .end sparse-switch
+ 
+@@ -988,6 +1065,7 @@
+         :pswitch_2
+         :pswitch_1
+         :pswitch_0
++        :pswitch_32k
+     .end packed-switch
+ .end method
+ 
+diff --git a/smali/com/android/camera/data/data/h.smali b/smali/com/android/camera/data/data/h.smali
+index eeb75f4..c3fb83f 100644
+--- a/smali/com/android/camera/data/data/h.smali
++++ b/smali/com/android/camera/data/data/h.smali
+@@ -9852,8 +9852,13 @@
+     :cond_1
+     const/4 v0, 0x7
+ 
++    if-eq p1, v0, :cond_2k_or_32k
++
++    const/16 v0, 0x9
++
+     if-ne p1, v0, :cond_2
+ 
++    :cond_2k_or_32k
+     const/16 p1, 0x3f2
+ 
+     :cond_2
+diff --git a/smali_classes2/c4/k.smali b/smali_classes2/c4/k.smali
+index 52f138b..6a6562c 100644
+--- a/smali_classes2/c4/k.smali
++++ b/smali_classes2/c4/k.smali
+@@ -37,6 +37,29 @@
+ 
+     goto :goto_0
+ 
++    :pswitch_32k
++    const-string v0, "9"
++
++    invoke-virtual {p1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result p1
++
++    if-nez p1, :cond_32k
++
++    goto :goto_0
++
++    :cond_32k
++    if-eqz p2, :cond_32k_unox
++
++    sget p0, LP9/c;->ic_top_bar_quality_3_2k_ox:I
++
++    goto :goto_0
++
++    :cond_32k_unox
++    sget p0, LP9/c;->ic_top_config_quality_3_2k:I
++
++    goto :goto_0
++
+     :pswitch_0
+     const-string v0, "8"
+ 
+@@ -157,6 +180,7 @@
+         :pswitch_2
+         :pswitch_1
+         :pswitch_0
++        :pswitch_32k
+     .end packed-switch
+ .end method
+ 
+diff --git a/smali_classes2/c4/l.smali b/smali_classes2/c4/l.smali
+index 2945f25..995fcf9 100644
+--- a/smali_classes2/c4/l.smali
++++ b/smali_classes2/c4/l.smali
+@@ -32,6 +32,29 @@
+ 
+     goto :goto_0
+ 
++    :pswitch_32k
++    const-string v0, "9"
++
++    invoke-virtual {p1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result p1
++
++    if-nez p1, :cond_32k
++
++    goto :goto_0
++
++    :cond_32k
++    if-eqz p2, :cond_32k_unox
++
++    sget p0, LP9/c;->ic_top_config_quality_3_2k:I
++
++    goto :goto_0
++
++    :cond_32k_unox
++    sget p0, LP9/c;->ic_top_config_quality_3_2k:I
++
++    goto :goto_0
++
+     :pswitch_0
+     const-string v0, "8"
+ 
+@@ -152,6 +175,7 @@
+         :pswitch_2
+         :pswitch_1
+         :pswitch_0
++        :pswitch_32k
+     .end packed-switch
+ .end method
+ 
+diff --git a/smali_classes2/c4/m.smali b/smali_classes2/c4/m.smali
+index b4f8668..7e7e36f 100644
+--- a/smali_classes2/c4/m.smali
++++ b/smali_classes2/c4/m.smali
+@@ -21,6 +21,29 @@
+ 
+     goto :goto_0
+ 
++    :pswitch_32k
++    const-string v0, "9"
++
++    invoke-virtual {p1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result p1
++
++    if-nez p1, :cond_32k
++
++    goto :goto_0
++
++    :cond_32k
++    if-eqz p2, :cond_32k_unox
++
++    sget p0, LP9/c;->ic_top_bar_quality_3_2k_ox:I
++
++    goto :goto_0
++
++    :cond_32k_unox
++    sget p0, LP9/c;->ic_top_config_quality_3_2k:I
++
++    goto :goto_0
++
+     :pswitch_0
+     const-string v0, "8"
+ 
+@@ -141,6 +164,7 @@
+         :pswitch_2
+         :pswitch_1
+         :pswitch_0
++        :pswitch_32k
+     .end packed-switch
+ .end method
+ 
+diff --git a/smali_classes2/com/android/camera/module/video/C.smali b/smali_classes2/com/android/camera/module/video/C.smali
+index a0718fa..fb620ee 100644
+--- a/smali_classes2/com/android/camera/module/video/C.smali
++++ b/smali_classes2/com/android/camera/module/video/C.smali
+@@ -1410,6 +1410,35 @@
+     iput v6, v5, Landroid/media/CamcorderProfile;->videoBitRate:I
+ 
+     :cond_not2k
++    iget-object v5, v0, Lcom/android/camera/module/video/C;->j:Landroid/media/CamcorderProfile;
++
++    if-eqz v5, :cond_not32k
++
++    const/4 v6, 0x1
++
++    if-ne v1, v6, :cond_not32k
++
++    iget v6, v0, Lcom/android/camera/module/video/C;->b:I
++
++    const/16 v5, 0x9
++
++    if-ne v6, v5, :cond_not32k
++
++    iget-object v5, v0, Lcom/android/camera/module/video/C;->j:Landroid/media/CamcorderProfile;
++
++    const/16 v6, 0xc80
++
++    iput v6, v5, Landroid/media/CamcorderProfile;->videoFrameWidth:I
++
++    const/16 v6, 0x708
++
++    iput v6, v5, Landroid/media/CamcorderProfile;->videoFrameHeight:I
++
++    const v6, 0x2aea540
++
++    iput v6, v5, Landroid/media/CamcorderProfile;->videoBitRate:I
++
++    :cond_not32k
+     invoke-static {}, LF3/e;->V()LF3/e;
+ 
+     move-result-object v5
+diff --git a/smali_classes4/P9/c.smali b/smali_classes4/P9/c.smali
+index bf1cfaf..e18fabb 100644
+--- a/smali_classes4/P9/c.smali
++++ b/smali_classes4/P9/c.smali
+@@ -3095,3 +3095,7 @@
+ .field public static final word_photo_bg_dark:I = 0x7f080de3
+ 
+ .field public static final word_photo_bg_light:I = 0x7f080de4
++
++.field public static final ic_top_config_quality_3_2k:I = 0x7f080dee
++
++.field public static final ic_top_bar_quality_3_2k_ox:I = 0x7f080def
+diff --git a/smali_classes4/P9/f.smali b/smali_classes4/P9/f.smali
+index 53d559d..7ff785d 100644
+--- a/smali_classes4/P9/f.smali
++++ b/smali_classes4/P9/f.smali
+@@ -9149,3 +9149,5 @@
+ .field public static final yesterday:I = 0x7f1412d4
+ 
+ .field public static final zoom_ring_item_focal_length:I = 0x7f1412d5
++
++.field public static final pref_video_quality_sub_32k_new:I = 0x7f1412d6
+-- 
+2.56.0
+

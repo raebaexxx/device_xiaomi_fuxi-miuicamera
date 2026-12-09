@@ -1,0 +1,327 @@
+From 0c9a24767debedfd90ec749153d00e087d7da8de Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 19:13:16 +0100
+Subject: [PATCH] Keep Video HDR and Log mutually exclusive and preserve LOG
+ button
+
+Turn off Video/Menu HDR (Lb0/H) and HLG HDR10 (Lc0/a) when enabling Log Video in ConfigChangeImpl, and turn off Log Video (updating the 0x104 TopBar toggle and removing the LUT panel) whenever Video HDR (including h7() video HDR mutex) or HLG HDR10 is turned on, preventing CamX capture session failures. Also add DataRepositoryVideo.isRearVideoLogSupported() querying DataItemGlobal.z() + Camera2DataContainer.Q(id) so the LOG TopBar toggle never disappears when flipping from Front back to Rear.
+---
+ smali/K1/d.smali                              |  20 +---
+ smali/P1/c.smali                              |  20 +---
+ smali/com/android/camera/data/data/r.smali    |  35 ++++++
+ .../camera/features/mode/pro/rec/a.smali      |  20 +---
+ smali_classes2/A3/J0.smali                    | 109 ++++++++++++++++++
+ .../CameraCamcorderPreferenceFragment.smali   |  13 +++
+ 6 files changed, 160 insertions(+), 57 deletions(-)
+
+diff --git a/smali/K1/d.smali b/smali/K1/d.smali
+index 9cdbcecb..8324f1e3 100644
+--- a/smali/K1/d.smali
++++ b/smali/K1/d.smali
+@@ -614,25 +614,7 @@
+     invoke-static {p0, p0, v0}, LA/Z;->k(Lr2/e$a;Lr2/e$a;Ljava/util/ArrayList;)V
+ 
+     :cond_7
+-    invoke-static {}, LZ/a;->g()Le0/p;
+-
+-    move-result-object p0
+-
+-    invoke-virtual {p0}, Le0/p;->K()Z
+-
+-    move-result p0
+-
+-    if-nez p0, :cond_log_skip
+-
+-    invoke-static {}, LF3/e;->V()LF3/e;
+-
+-    move-result-object p0
+-
+-    invoke-virtual {p0}, LF3/e;->R()LZ5/d;
+-
+-    move-result-object p0
+-
+-    invoke-static {p0}, LZ5/e;->i3(LZ5/d;)Z
++    invoke-static {}, Lcom/android/camera/data/data/r;->isRearVideoLogSupported()Z
+ 
+     move-result p0
+ 
+diff --git a/smali/P1/c.smali b/smali/P1/c.smali
+index 8da66436..d7f32e13 100644
+--- a/smali/P1/c.smali
++++ b/smali/P1/c.smali
+@@ -161,25 +161,7 @@
+     :cond_6
+     if-nez v1, :cond_log_skip
+ 
+-    invoke-static {}, LZ/a;->g()Le0/p;
+-
+-    move-result-object p0
+-
+-    invoke-virtual {p0}, Le0/p;->K()Z
+-
+-    move-result p0
+-
+-    if-nez p0, :cond_log_skip
+-
+-    invoke-static {}, LF3/e;->V()LF3/e;
+-
+-    move-result-object p0
+-
+-    invoke-virtual {p0}, LF3/e;->R()LZ5/d;
+-
+-    move-result-object p0
+-
+-    invoke-static {p0}, LZ5/e;->i3(LZ5/d;)Z
++    invoke-static {}, Lcom/android/camera/data/data/r;->isRearVideoLogSupported()Z
+ 
+     move-result p0
+ 
+diff --git a/smali/com/android/camera/data/data/r.smali b/smali/com/android/camera/data/data/r.smali
+index f9c6ae3e..3e1ee6e7 100644
+--- a/smali/com/android/camera/data/data/r.smali
++++ b/smali/com/android/camera/data/data/r.smali
+@@ -1304,6 +1304,41 @@
+     return p0
+ .end method
+ 
++.method public static isRearVideoLogSupported()Z
++    .locals 2
++
++    invoke-static {}, LZ/a;->g()Le0/p;
++
++    move-result-object v0
++
++    invoke-virtual {v0}, Le0/p;->z()I
++
++    move-result v0
++
++    const/4 v1, 0x1
++
++    if-ne v0, v1, :cond_check
++
++    const/4 v0, 0x0
++
++    return v0
++
++    :cond_check
++    invoke-static {}, LF3/e;->V()LF3/e;
++
++    move-result-object v1
++
++    invoke-virtual {v1, v0}, LF3/e;->Q(I)LZ5/d;
++
++    move-result-object v0
++
++    invoke-static {v0}, LZ5/e;->i3(LZ5/d;)Z
++
++    move-result v0
++
++    return v0
++.end method
++
+ .method public static Y()Z
+     .locals 3
+ 
+diff --git a/smali/com/android/camera/features/mode/pro/rec/a.smali b/smali/com/android/camera/features/mode/pro/rec/a.smali
+index de81495d..578f6811 100644
+--- a/smali/com/android/camera/features/mode/pro/rec/a.smali
++++ b/smali/com/android/camera/features/mode/pro/rec/a.smali
+@@ -166,25 +166,7 @@
+     invoke-static {v1, v1, v0}, LA/Z;->k(Lr2/e$a;Lr2/e$a;Ljava/util/ArrayList;)V
+ 
+     :cond_7
+-    invoke-static {}, LZ/a;->g()Le0/p;
+-
+-    move-result-object v1
+-
+-    invoke-virtual {v1}, Le0/p;->K()Z
+-
+-    move-result v1
+-
+-    if-nez v1, :cond_log_skip
+-
+-    invoke-static {}, LF3/e;->V()LF3/e;
+-
+-    move-result-object v1
+-
+-    invoke-virtual {v1}, LF3/e;->R()LZ5/d;
+-
+-    move-result-object v1
+-
+-    invoke-static {v1}, LZ5/e;->i3(LZ5/d;)Z
++    invoke-static {}, Lcom/android/camera/data/data/r;->isRearVideoLogSupported()Z
+ 
+     move-result v1
+ 
+diff --git a/smali_classes2/A3/J0.smali b/smali_classes2/A3/J0.smali
+index f14ecd9b..5c055369 100644
+--- a/smali_classes2/A3/J0.smali
++++ b/smali_classes2/A3/J0.smali
+@@ -12217,6 +12217,8 @@
+     return-void
+ 
+     :cond_1
++    invoke-virtual {p0, v0, p1}, LA3/J0;->disableVideoLogForHdr(ILjava/lang/String;)V
++
+     iget-object v2, p0, LA3/J0;->a:Lcom/android/camera/ActivityBase;
+ 
+     instance-of v2, v2, Lcom/android/camera/Camera;
+@@ -18184,6 +18186,8 @@
+     return-void
+ 
+     :cond_0
++    invoke-virtual {p0, v0, v3}, LA3/J0;->disableVideoLogForHdr(ILjava/lang/String;)V
++
+     invoke-static {}, LZ/a;->a()Lb0/Y0;
+ 
+     move-result-object v1
+@@ -23390,6 +23394,10 @@
+ 
+     invoke-static {v3}, Lcom/android/camera/data/data/r;->R(I)Z
+ 
++    const-string v8, "on"
++
++    invoke-virtual {p0, v3, v8}, LA3/J0;->disableVideoLogForHdr(ILjava/lang/String;)V
++
+     invoke-static {}, LZ/a;->j()Lf0/q0;
+ 
+     move-result-object v8
+@@ -26524,6 +26532,66 @@
+ 
+     invoke-virtual {v0, v2}, LA3/J0;->Qc(F)V
+ 
++    invoke-static {}, LZ/a;->a()Lb0/Y0;
++
++    move-result-object v2
++
++    const-class v3, Lb0/H;
++
++    invoke-virtual {v2, v3}, LU9/b;->v(Ljava/lang/Class;)Ljava/lang/Object;
++
++    move-result-object v3
++
++    check-cast v3, Lb0/H;
++
++    if-eqz v3, :cond_log_hdr_skip
++
++    invoke-virtual {v3, v1}, Lb0/H;->isSwitchOn(I)Z
++
++    move-result v4
++
++    if-eqz v4, :cond_log_hdr_skip
++
++    const-string/jumbo v4, "off"
++
++    invoke-virtual {v3, v1, v4}, Lb0/H;->setComponentValue(ILjava/lang/String;)V
++
++    const/4 v4, 0x0
++
++    invoke-virtual {v0, v4}, LA3/J0;->Id(Z)V
++
++    invoke-static {}, LV3/h1;->impl()Ljava/util/Optional;
++
++    move-result-object v3
++
++    new-instance v5, LA3/i;
++
++    invoke-direct {v5, v4}, LA3/i;-><init>(I)V
++
++    invoke-virtual {v3, v5}, Ljava/util/Optional;->ifPresent(Ljava/util/function/Consumer;)V
++
++    :cond_log_hdr_skip
++    const-class v3, Lc0/a;
++
++    invoke-virtual {v2, v3}, LU9/b;->v(Ljava/lang/Class;)Ljava/lang/Object;
++
++    move-result-object v2
++
++    check-cast v2, Lc0/a;
++
++    if-eqz v2, :cond_log_hlg_skip
++
++    invoke-virtual {v2, v1}, Lc0/a;->l(I)Z
++
++    move-result v3
++
++    if-eqz v3, :cond_log_hlg_skip
++
++    const/4 v3, 0x0
++
++    invoke-virtual {v2, v3}, Lc0/a;->s(Z)V
++
++    :cond_log_hlg_skip
+     :cond_10
+     :goto_3
+     invoke-virtual {v0, v1, v6}, LA3/J0;->s(IZ)V
+@@ -35369,3 +35437,44 @@
+     :goto_4
+     return v1
+ .end method
++
++.method public final disableVideoLogForHdr(ILjava/lang/String;)V
++    .locals 2
++
++    if-eqz p2, :cond_ret
++
++    const-string/jumbo v0, "off"
++
++    invoke-virtual {p2, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result p2
++
++    if-nez p2, :cond_ret
++
++    invoke-static {p1}, Lcom/android/camera/data/data/r;->X(I)Z
++
++    move-result p2
++
++    if-eqz p2, :cond_ret
++
++    const/4 p2, 0x0
++
++    invoke-static {p1, p2}, Lcom/android/camera/data/data/r;->z0(IZ)V
++
++    invoke-virtual {p0}, LA3/J0;->Y9()V
++
++    invoke-static {}, LV3/h1;->impl()Ljava/util/Optional;
++
++    move-result-object p0
++
++    new-instance p1, LA/k1;
++
++    const/4 p2, 0x6
++
++    invoke-direct {p1, p2}, LA/k1;-><init>(I)V
++
++    invoke-virtual {p0, p1}, Ljava/util/Optional;->ifPresent(Ljava/util/function/Consumer;)V
++
++    :cond_ret
++    return-void
++.end method
+diff --git a/smali_classes2/com/android/camera/fragment/settings/CameraCamcorderPreferenceFragment.smali b/smali_classes2/com/android/camera/fragment/settings/CameraCamcorderPreferenceFragment.smali
+index bd3899d2..f7e9f7e7 100644
+--- a/smali_classes2/com/android/camera/fragment/settings/CameraCamcorderPreferenceFragment.smali
++++ b/smali_classes2/com/android/camera/fragment/settings/CameraCamcorderPreferenceFragment.smali
+@@ -1878,6 +1878,19 @@
+ 
+     invoke-virtual {v0, v2}, Lc0/a;->s(Z)V
+ 
++    if-eqz v2, :cond_hlg_log_skip
++
++    const/16 v0, 0xa2
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, v1}, Lcom/android/camera/data/data/r;->z0(IZ)V
++
++    const/16 v0, 0xb4
++
++    invoke-static {v0, v1}, Lcom/android/camera/data/data/r;->z0(IZ)V
++
++    :cond_hlg_log_skip
+     iget-object v0, p0, Lcom/android/camera/fragment/settings/BasePreferenceFragment;->w:Landroidx/preference/PreferenceScreen;
+ 
+     invoke-virtual {v0, v3}, Landroidx/preference/PreferenceGroup;->findPreference(Ljava/lang/CharSequence;)Landroidx/preference/Preference;
+-- 
+2.56.0
+

@@ -1,0 +1,553 @@
+From 5523f5f9334077ff09c93bbfe592424f034ca87c Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 18:42:08 +0100
+Subject: [PATCH 16/18] Unlock Log Video across rear lenses, Video mode, and
+ TopBar
+
+Fix CameraCapabilities.i3() bitmask check so rear cameras advertising videologformat bit 0 are accepted (keeping Front camera excluded), guard ComponentConfigVideoQuality and TopBar/menu builders against Front camera Log exposure or 4K overrides when switching to Front, expose and highlight the LOG TopBar toggle (0x800005 gravity, Lr2/f.h active state) and LUT selector in standard Video (0xa2) alongside Pro Video (0xb4), and preserve LUT filters in VideoModule. Keep the 30fps Log ceiling (0x1e) because CamX HAL ignores the flat Log tone curve at 4K 60fps.
+---
+ smali/K1/d.smali                              | 68 ++++++++++++-------
+ smali/P1/c.smali                              | 54 +++++++++++++++
+ smali/P1/d.smali                              |  2 +
+ smali/b0/j0.smali                             | 23 +++++++
+ smali/com/android/camera/data/data/r.smali    | 34 +++++++++-
+ .../camera/features/mode/pro/rec/a.smali      | 48 +++++++++----
+ smali/f0/m0.smali                             |  4 ++
+ smali_classes2/A3/J0.smali                    |  5 ++
+ smali_classes2/Z5/e.smali                     | 36 ++++++++--
+ .../android/camera/module/VideoModule.smali   | 13 ++++
+ .../custom/mm/top/TopConfigItemUtil.smali     | 10 ++-
+ 11 files changed, 248 insertions(+), 49 deletions(-)
+
+diff --git a/smali/K1/d.smali b/smali/K1/d.smali
+index 2d968b80..9cdbcecb 100644
+--- a/smali/K1/d.smali
++++ b/smali/K1/d.smali
+@@ -316,10 +316,20 @@
+ .end method
+ 
+ .method public static q(Ljava/util/ArrayList;)V
+-    .locals 6
++    .locals 1
+ 
+     const/16 v0, 0xb4
+ 
++    invoke-static {p0, v0}, LK1/d;->r(Ljava/util/ArrayList;I)V
++
++    return-void
++.end method
++
++.method public static r(Ljava/util/ArrayList;I)V
++    .locals 6
++
++    move v0, p1
++
+     invoke-static {v0}, Lcom/android/camera/data/data/r;->X(I)Z
+ 
+     move-result v1
+@@ -604,6 +614,39 @@
+     invoke-static {p0, p0, v0}, LA/Z;->k(Lr2/e$a;Lr2/e$a;Ljava/util/ArrayList;)V
+ 
+     :cond_7
++    invoke-static {}, LZ/a;->g()Le0/p;
++
++    move-result-object p0
++
++    invoke-virtual {p0}, Le0/p;->K()Z
++
++    move-result p0
++
++    if-nez p0, :cond_log_skip
++
++    invoke-static {}, LF3/e;->V()LF3/e;
++
++    move-result-object p0
++
++    invoke-virtual {p0}, LF3/e;->R()LZ5/d;
++
++    move-result-object p0
++
++    invoke-static {p0}, LZ5/e;->i3(LZ5/d;)Z
++
++    move-result p0
++
++    if-eqz p0, :cond_log_skip
++
++    sget-object p0, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->INSTANCE:Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;
++
++    invoke-virtual {p0}, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->getVideoLogItemBuilder()Lr2/e$a;
++
++    move-result-object p0
++
++    invoke-static {p0, p0, v0}, LA/Z;->k(Lr2/e$a;Lr2/e$a;Ljava/util/ArrayList;)V
++
++    :cond_log_skip
+     sget-object p0, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->INSTANCE:Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;
+ 
+     invoke-virtual {p0}, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->getMenuIndicatorItemBuilder()Lr2/e$a;
+@@ -731,29 +774,6 @@
+ 
+     move-result-object v0
+ 
+-    invoke-static {}, LF3/e;->V()LF3/e;
+-
+-    move-result-object v1
+-
+-    invoke-virtual {v1}, LF3/e;->R()LZ5/d;
+-
+-    move-result-object v1
+-
+-    invoke-static {v1}, LZ5/e;->w3(LZ5/d;)Z
+-
+-    move-result v1
+-
+-    if-eqz v1, :cond_0
+-
+-    sget-object v1, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->INSTANCE:Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;
+-
+-    invoke-virtual {v1}, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->getVideoLogItemBuilder()Lr2/e$a;
+-
+-    move-result-object v1
+-
+-    invoke-static {v1, v1, p0}, LA/Z;->k(Lr2/e$a;Lr2/e$a;Ljava/util/ArrayList;)V
+-
+-    :cond_0
+     sget-object v1, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->INSTANCE:Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;
+ 
+     invoke-virtual {v1}, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->getMeterItemBuilder()Lr2/e$a;
+diff --git a/smali/P1/c.smali b/smali/P1/c.smali
+index 7f72c1a6..8da66436 100644
+--- a/smali/P1/c.smali
++++ b/smali/P1/c.smali
+@@ -159,6 +159,41 @@
+     invoke-static {p0, p0, v0}, LA/Z;->k(Lr2/e$a;Lr2/e$a;Ljava/util/ArrayList;)V
+ 
+     :cond_6
++    if-nez v1, :cond_log_skip
++
++    invoke-static {}, LZ/a;->g()Le0/p;
++
++    move-result-object p0
++
++    invoke-virtual {p0}, Le0/p;->K()Z
++
++    move-result p0
++
++    if-nez p0, :cond_log_skip
++
++    invoke-static {}, LF3/e;->V()LF3/e;
++
++    move-result-object p0
++
++    invoke-virtual {p0}, LF3/e;->R()LZ5/d;
++
++    move-result-object p0
++
++    invoke-static {p0}, LZ5/e;->i3(LZ5/d;)Z
++
++    move-result p0
++
++    if-eqz p0, :cond_log_skip
++
++    sget-object p0, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->INSTANCE:Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;
++
++    invoke-virtual {p0}, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->getVideoLogItemBuilder()Lr2/e$a;
++
++    move-result-object p0
++
++    invoke-static {p0, p0, v0}, LA/Z;->k(Lr2/e$a;Lr2/e$a;Ljava/util/ArrayList;)V
++
++    :cond_log_skip
+     if-nez v1, :cond_7
+ 
+     sget-object p0, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->INSTANCE:Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;
+@@ -1177,5 +1212,24 @@
+     invoke-virtual {v1, p0}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+ 
+     :cond_7
++    invoke-static {}, LZ/a;->j()Lf0/q0;
++
++    move-result-object p0
++
++    iget-boolean p0, p0, Lf0/q0;->E:Z
++
++    if-eqz p0, :cond_lut_skip
++
++    const/16 p0, 0xa2
++
++    invoke-static {p0}, Lcom/android/camera/data/data/r;->X(I)Z
++
++    move-result v0
++
++    if-eqz v0, :cond_lut_skip
++
++    invoke-static {v1, p0}, LK1/d;->r(Ljava/util/ArrayList;I)V
++
++    :cond_lut_skip
+     return-object v1
+ .end method
+diff --git a/smali/P1/d.smali b/smali/P1/d.smali
+index 46fef022..108f5a5b 100644
+--- a/smali/P1/d.smali
++++ b/smali/P1/d.smali
+@@ -125,6 +125,8 @@
+ 
+     invoke-virtual {p0, p1}, Lc1/a;->F(Ls3/j;)V
+ 
++    invoke-virtual {p0, p1}, Lc1/a;->N(Ls3/j;)V
++
+     invoke-interface {p1}, Ls3/j;->getCapabilities()LZ5/d;
+ 
+     move-result-object v0
+diff --git a/smali/b0/j0.smali b/smali/b0/j0.smali
+index 96216177..71e1e698 100644
+--- a/smali/b0/j0.smali
++++ b/smali/b0/j0.smali
+@@ -1827,6 +1827,23 @@
+     goto/16 :goto_2
+ 
+     :cond_18
++    invoke-static/range {p1 .. p1}, Lcom/android/camera/data/data/r;->X(I)Z
++
++    move-result v1
++
++    if-eqz v1, :cond_18_log_ok
++
++    invoke-static/range {p4 .. p4}, LZ5/e;->i3(LZ5/d;)Z
++
++    move-result v1
++
++    if-nez v1, :cond_18_log_ok
++
++    const/4 v1, 0x0
++
++    invoke-static {v8, v1}, Lcom/android/camera/data/data/r;->z0(IZ)V
++
++    :cond_18_log_ok
+     if-nez v9, :cond_25
+ 
+     invoke-static {}, Lcom/android/camera/data/data/z;->T()Z
+@@ -5084,6 +5101,12 @@
+ 
+     if-eqz v6, :cond_2c
+ 
++    invoke-static/range {p4 .. p4}, LZ5/e;->i3(LZ5/d;)Z
++
++    move-result v6
++
++    if-eqz v6, :cond_2c
++
+     invoke-static/range {p4 .. p4}, LZ5/e;->f2(LZ5/d;)Z
+ 
+     move-result v2
+diff --git a/smali/com/android/camera/data/data/r.smali b/smali/com/android/camera/data/data/r.smali
+index 1f71fb11..f9c6ae3e 100644
+--- a/smali/com/android/camera/data/data/r.smali
++++ b/smali/com/android/camera/data/data/r.smali
+@@ -1248,10 +1248,27 @@
+         type = 0x2
+     .end annotation
+ 
+-    const/16 v0, 0xa4
++    const/16 v0, 0xa2
+ 
+     const/4 v1, 0x0
+ 
++    if-ne p0, v0, :cond_normal_skip
++
++    invoke-static {}, LZ/a;->g()Le0/p;
++
++    move-result-object p0
++
++    const-string/jumbo v0, "pref_camera_video_log_format"
++
++    invoke-virtual {p0, v0, v1}, LU9/a;->g(Ljava/lang/String;Z)Z
++
++    move-result p0
++
++    return p0
++
++    :cond_normal_skip
++    const/16 v0, 0xa4
++
+     if-eq p0, v0, :cond_1
+ 
+     const/16 v0, 0xb4
+@@ -4107,6 +4124,21 @@
+         type = 0x2
+     .end annotation
+ 
++    const/16 v0, 0xa2
++
++    if-ne p0, v0, :cond_normal_skip
++
++    invoke-static {}, LZ/a;->g()Le0/p;
++
++    move-result-object p0
++
++    const-string/jumbo v0, "pref_camera_video_log_format"
++
++    invoke-virtual {p0, v0, p1}, LU9/a;->m(Ljava/lang/String;Z)LU9/a;
++
++    goto :goto_0
++
++    :cond_normal_skip
+     const/16 v0, 0xa4
+ 
+     if-eq p0, v0, :cond_1
+diff --git a/smali/com/android/camera/features/mode/pro/rec/a.smali b/smali/com/android/camera/features/mode/pro/rec/a.smali
+index d715f107..de81495d 100644
+--- a/smali/com/android/camera/features/mode/pro/rec/a.smali
++++ b/smali/com/android/camera/features/mode/pro/rec/a.smali
+@@ -166,6 +166,39 @@
+     invoke-static {v1, v1, v0}, LA/Z;->k(Lr2/e$a;Lr2/e$a;Ljava/util/ArrayList;)V
+ 
+     :cond_7
++    invoke-static {}, LZ/a;->g()Le0/p;
++
++    move-result-object v1
++
++    invoke-virtual {v1}, Le0/p;->K()Z
++
++    move-result v1
++
++    if-nez v1, :cond_log_skip
++
++    invoke-static {}, LF3/e;->V()LF3/e;
++
++    move-result-object v1
++
++    invoke-virtual {v1}, LF3/e;->R()LZ5/d;
++
++    move-result-object v1
++
++    invoke-static {v1}, LZ5/e;->i3(LZ5/d;)Z
++
++    move-result v1
++
++    if-eqz v1, :cond_log_skip
++
++    sget-object v1, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->INSTANCE:Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;
++
++    invoke-virtual {v1}, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->getVideoLogItemBuilder()Lr2/e$a;
++
++    move-result-object v1
++
++    invoke-static {v1, v1, v0}, LA/Z;->k(Lr2/e$a;Lr2/e$a;Ljava/util/ArrayList;)V
++
++    :cond_log_skip
+     sget-object v1, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->INSTANCE:Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;
+ 
+     invoke-virtual {v1}, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->getMenuIndicatorItemBuilder()Lr2/e$a;
+@@ -308,21 +341,6 @@
+ 
+     invoke-direct {v1}, Ljava/util/ArrayList;-><init>()V
+ 
+-    invoke-static {p0}, LZ5/e;->w3(LZ5/d;)Z
+-
+-    move-result p0
+-
+-    if-eqz p0, :cond_0
+-
+-    sget-object p0, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->INSTANCE:Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;
+-
+-    invoke-virtual {p0}, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->getVideoLogItemBuilder()Lr2/e$a;
+-
+-    move-result-object p0
+-
+-    invoke-static {p0, p0, v1}, LA/Z;->k(Lr2/e$a;Lr2/e$a;Ljava/util/ArrayList;)V
+-
+-    :cond_0
+     sget-object p0, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->INSTANCE:Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;
+ 
+     invoke-virtual {p0}, Lcom/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil;->getMeterItemBuilder()Lr2/e$a;
+diff --git a/smali/f0/m0.smali b/smali/f0/m0.smali
+index 1202d928..6a47a8c5 100644
+--- a/smali/f0/m0.smali
++++ b/smali/f0/m0.smali
+@@ -134,6 +134,10 @@
+ .method public final isSupportMode(I)Z
+     .locals 0
+ 
++    const/16 p0, 0xa2
++
++    if-eq p1, p0, :cond_0
++
+     const/16 p0, 0xa4
+ 
+     if-eq p1, p0, :cond_0
+diff --git a/smali_classes2/A3/J0.smali b/smali_classes2/A3/J0.smali
+index 5d5ac74d..f14ecd9b 100644
+--- a/smali_classes2/A3/J0.smali
++++ b/smali_classes2/A3/J0.smali
+@@ -4041,8 +4041,13 @@
+ 
+     const/16 v8, 0xb4
+ 
++    if-eq v5, v8, :cond_log_q
++
++    const/16 v8, 0xa2
++
+     if-ne v5, v8, :cond_2a
+ 
++    :cond_log_q
+     invoke-static {v5}, Lcom/android/camera/data/data/r;->X(I)Z
+ 
+     move-result v8
+diff --git a/smali_classes2/Z5/e.smali b/smali_classes2/Z5/e.smali
+index b67662ca..f94054f2 100644
+--- a/smali_classes2/Z5/e.smali
++++ b/smali_classes2/Z5/e.smali
+@@ -13417,7 +13417,7 @@
+ 
+     move-result v4
+ 
+-    if-eqz v4, :cond_5
++    if-eqz v4, :cond_check_a0
+ 
+     const v4, 0xdead
+ 
+@@ -13443,10 +13443,10 @@
+ 
+     if-eq v1, v4, :cond_1
+ 
+-    goto :goto_1
++    goto :cond_check_a0
+ 
+     :cond_1
+-    if-eqz v3, :cond_5
++    if-eqz v3, :cond_check_a0
+ 
+     invoke-virtual {v3}, Ljava/lang/Byte;->byteValue()B
+ 
+@@ -13462,7 +13462,7 @@
+     goto :goto_2
+ 
+     :cond_2
+-    if-eqz v3, :cond_5
++    if-eqz v3, :cond_check_a0
+ 
+     invoke-virtual {v3}, Ljava/lang/Byte;->byteValue()B
+ 
+@@ -13475,7 +13475,7 @@
+     goto :goto_0
+ 
+     :cond_3
+-    if-eqz v3, :cond_5
++    if-eqz v3, :cond_check_a0
+ 
+     invoke-virtual {v3}, Ljava/lang/Byte;->byteValue()B
+ 
+@@ -13488,7 +13488,7 @@
+     goto :goto_0
+ 
+     :cond_4
+-    if-eqz v3, :cond_5
++    if-eqz v3, :cond_5_fail
+ 
+     invoke-virtual {v3}, Ljava/lang/Byte;->byteValue()B
+ 
+@@ -13496,11 +13496,33 @@
+ 
+     and-int/lit8 v1, v1, 0x2
+ 
+-    if-eqz v1, :cond_5
++    if-eqz v1, :cond_5_fail
+ 
+     goto :goto_0
+ 
+     :cond_5
++    if-eqz v3, :cond_5_fail
++
++    invoke-virtual {v3}, Ljava/lang/Byte;->byteValue()B
++
++    move-result v1
++
++    and-int/lit8 v1, v1, 0x1
++
++    if-eqz v1, :cond_5_fail
++
++    goto :goto_0
++
++    :cond_check_a0
++    if-eq v1, v2, :cond_5_fail
++
++    invoke-virtual {p0}, LZ5/d;->A0()Z
++
++    move-result v1
++
++    goto :goto_2
++
++    :cond_5_fail
+     :goto_1
+     move v1, v0
+ 
+diff --git a/smali_classes2/com/android/camera/module/VideoModule.smali b/smali_classes2/com/android/camera/module/VideoModule.smali
+index 831fbd75..2dee88cf 100644
+--- a/smali_classes2/com/android/camera/module/VideoModule.smali
++++ b/smali_classes2/com/android/camera/module/VideoModule.smali
+@@ -21278,6 +21278,19 @@
+     goto :goto_0
+ 
+     :cond_1
++    invoke-virtual {p0}, Lcom/android/camera/module/BaseModule;->getModuleIndex()I
++
++    move-result p0
++
++    invoke-static {p0}, Lcom/android/camera/data/data/r;->X(I)Z
++
++    move-result p0
++
++    if-eqz p0, :cond_log_keep
++
++    return-void
++
++    :cond_log_keep
+     invoke-static {}, Lcom/android/camera/effect/EffectController;->p()Lcom/android/camera/effect/EffectController;
+ 
+     move-result-object p0
+diff --git a/smali_classes2/com/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil.smali b/smali_classes2/com/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil.smali
+index 7098890d..9f7b8a73 100644
+--- a/smali_classes2/com/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil.smali
++++ b/smali_classes2/com/android/camera2/compat/theme/custom/mm/top/TopConfigItemUtil.smali
+@@ -15111,7 +15111,7 @@
+ .end method
+ 
+ .method private static final getVideoLogItemBuilder$lambda$215(I)Lr2/f;
+-    .locals 5
++    .locals 6
+ 
+     const/4 v0, 0x2
+ 
+@@ -15129,6 +15129,8 @@
+ 
+     move-result p0
+ 
++    move v5, p0
++
+     invoke-interface {v2, p0}, Lc4/j;->z(Z)I
+ 
+     move-result p0
+@@ -15161,7 +15163,7 @@
+ 
+     iput-object p0, v4, Lr2/f;->g:Ljava/lang/String;
+ 
+-    iput-boolean v2, v4, Lr2/f;->h:Z
++    iput-boolean v5, v4, Lr2/f;->h:Z
+ 
+     const/4 v3, 0x1
+ 
+@@ -21508,6 +21510,10 @@
+ 
+     iput v0, p0, Lr2/e$a;->a:I
+ 
++    const v0, 0x800005
++
++    iput v0, p0, Lr2/e$a;->b:I
++
+     new-instance v0, LV1/i;
+ 
+     const/4 v1, 0x4
+-- 
+2.56.0
+
