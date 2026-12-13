@@ -37,13 +37,14 @@ toggle and scanning still need an on-device check.
 
 | Item | Value |
 | --- | --- |
-| File | `out/target/product/fuxi/crDroidAndroid-17.0-20261210-fuxi-v13.2.zip` |
-| sha256 | `c44dbcbcebbb47d924ca7dc84cb46f415cf58d20db3420141fcc507f730f6588` |
-| Built | 2026-12-10 18:46 |
-| Camera APK inside | Same code as `MiuiCamera-stable-eistoggle.apk` (all dex/manifest/resources match; the build re-signs and re-aligns it). |
+| File | `out/target/product/fuxi/crDroidAndroid-17.0-20261213-fuxi-v13.2.zip` |
+| sha256 | `9fa36a061bdf316755252fbacfdd04b3d31571bf9097c519232ee0333abb8f23` |
+| Built | 2026-12-13 23:13 |
+| Camera APK inside | Same code as `MiuiCamera-stable-eistoggle-qr.apk` (the four changed dex files match byte-for-byte; the build re-signs and re-aligns it). |
 
-This clean build also carries the 2026-12-10 attestation identity changes
-(`device/xiaomi/fuxi`); they do not affect the camera set.
+This build carries the QR camera patch (`0033`) and the gralloc dma-buf
+heaps fix (`090e275` in `sm8550-common`). The earlier `20261210` build did
+not include either change.
 
 ## Patches in `device/xiaomi/fuxi-miuicamera/patches`
 
