@@ -6,10 +6,12 @@ This file describes the camera configuration that is actually shipped now.
 
 The stable feature set is used:
 
-- patches `0009`-`0028` and `0030` (normal-video EIS toggle);
+- patches `0009`-`0028`, `0030` (normal-video EIS toggle) and `0033`
+  (QR scanning without Xiaomi Scanner);
 - `0015` skipped because Dolby Vision works on fuxi;
 - `0022` skipped because it needs a fuxi Crisp profile;
-- `0029`, `0031`, `0032` (50MP RAW/DNG experiments) removed.
+- `0029`, `0031`, `0032` (50MP RAW/DNG experiments) removed. `0033` is
+  unrelated to that series.
 
 The 50MP RAW experiment is not part of this build. Stock RAW behavior is
 unchanged: use the normal 12.5MP RAW mode. The removed patches are still in
@@ -20,15 +22,16 @@ RAW work is ever resumed.
 
 | Item | Value |
 | --- | --- |
-| File | `camera-test/apks/MiuiCamera-stable-eistoggle.apk` |
-| sha256 | `a4d40bff8baa0149b157f451cb878e4c972102d8794edf00ab79242a6140de81` |
-| Vendor commit | `c30add0` in `vendor/xiaomi/fuxi-miuicamera`, branch `a17` |
+| File | `camera-test/apks/MiuiCamera-stable-eistoggle-qr.apk` |
+| sha256 | `c1a9e6f58d2c45687999ec76654ea07e6b49084233f314807fc9f50cf2ad6b75` |
+| Vendor commit | `10e7fe2` in `vendor/xiaomi/fuxi-miuicamera`, branch `a17` |
 | Base | stock MiuiCamera 6.4.000430.0 |
 | Signature | platform |
 
-The APK was installed on the device and the camera opens without a crash.
+The APK is built from the stable set plus `0033` (QR without Scanner).
 EIS toggle behavior was confirmed earlier with the same `0030` patch: the
-icon stays visible, EIS off falls back to OIS, EIS on uses EIS.
+icon stays visible, EIS off falls back to OIS, EIS on uses EIS. The QR
+toggle and scanning still need an on-device check.
 
 ## Current OTA
 
@@ -65,6 +68,10 @@ This clean build also carries the 2026-12-10 attestation identity changes
 | 0027 | Apply Pro video EIS changes in place. | Working, tested earlier. |
 | 0028 | Force camera close when the old module is released. | Working, tested earlier. |
 | 0030 | Add the normal-video EIS toggle (icon stays visible, off=OIS, on=EIS). | Working, confirmed on device. |
+| 0033 | Open QR codes without Xiaomi Scanner (Wi-Fi save dialog, link or share sheet). | Built; on-device QR check pending. |
+
+The Java source for the QR result helper in `0033` is kept in
+`patches/src/com/android/camera/qrcode/QrCodeResult.java`.
 
 Skipped on purpose: `0015` (Dolby Vision works), `0022` (needs a fuxi Crisp
 profile).
@@ -85,6 +92,7 @@ are not applied to the shipped APK.
 - `81b3714` rebuild MiuiCamera with the new camera feature patches.
 - `52040cc` rebuild MiuiCamera with the Pro video EIS fix and 4K60 effects.
 - `c30add0` rebuild MiuiCamera with the normal-video EIS toggle (stable set).
+- `10e7fe2` rebuild MiuiCamera with QR scanning without Xiaomi Scanner (`0033`).
 
 ## Known issues
 
@@ -93,6 +101,7 @@ are not applied to the shipped APK.
   earlier 0-byte DNG problem belonged to that experiment and does not apply
   to the stable APK.
 - **Crisp low-light selfies** are not implemented.
+- **QR scanning without Scanner** is built but not yet confirmed on device.
 - **Kernel/KernelSU-Next/SUSFS** work lives on a separate branch and is not
   part of this camera series.
 - Dolby Vision was kept; patches `0015` and `0022` remain skipped.
@@ -101,4 +110,4 @@ are not applied to the shipped APK.
 
 Older APKs (`rawfix5`, `rawfix6`, `dngfix-experimental`, `rawdebug*`) are
 kept in `camera-test/apks/` for reference. They are not the shipped build.
-The current stable APK is `MiuiCamera-stable-eistoggle.apk`.
+The current stable APK is `MiuiCamera-stable-eistoggle-qr.apk`.

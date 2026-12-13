@@ -1,0 +1,714 @@
+From 7bafc228a1e2dd4cf826c8a8d7ae096cde8b4960 Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 22:55:48 +0300
+Subject: [PATCH] Open QR codes without Xiaomi Scanner
+
+Ported from nuwa-miuicamera 16be620a22be327d475990385aba97c0fb3c5447.
+
+The "Scan QR codes" toggle under AI recommendations was forced off because
+com.xiaomi.scanner is not shipped: enabling it asked to install Scanner and
+the viewfinder stayed disabled. MiuiCamera already decodes QR codes on-device
+(ML Kit, libbarhopper_v3), so the Scanner dependency is artificial.
+
+Drop the Scanner checks and hand the decoded text to
+com.android.camera.qrcode.QrCodeResult:
+- WIFI: codes go to the system "Save network" dialog;
+- anything with a scheme opens as a BROWSABLE link;
+- everything else goes to the share sheet.
+
+fuxi also has a fourth Scanner check in
+CameraCapturePreferenceFragment that nuwa does not, so the toggle would
+otherwise still be unchecked; patch it as well.
+---
+ smali/c1/l.smali                              |  28 +-
+ .../android/camera/qrcode/QrCodeResult.smali  | 579 ++++++++++++++++++
+ .../CameraCapturePreferenceFragment.smali     |   3 +
+ .../settings/capture/SmartGuideFragment.smali |   3 +
+ smali_classes5/Ba/a.smali                     |   3 +
+ smali_classes6/Ac/b.smali                     |   3 +
+ 6 files changed, 592 insertions(+), 27 deletions(-)
+ create mode 100644 smali/com/android/camera/qrcode/QrCodeResult.smali
+
+diff --git a/smali/c1/l.smali b/smali/c1/l.smali
+index d6f8f03c..a7b3795e 100644
+--- a/smali/c1/l.smali
++++ b/smali/c1/l.smali
+@@ -70,33 +70,7 @@
+ 
+     invoke-static {p1, v1}, Lkotlin/jvm/internal/k;->f(Ljava/lang/Object;Ljava/lang/String;)V
+ 
+-    new-instance v1, Landroid/content/Intent;
+-
+-    const-string v2, "com.xiaomi.scanner.receiver.senderbarcodescanner"
+-
+-    invoke-direct {v1, v2}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+-
+-    const v2, 0x10000020
+-
+-    invoke-virtual {v1, v2}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+-
+-    const-string v2, "com.xiaomi.scanner"
+-
+-    invoke-virtual {v1, v2}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
+-
+-    new-instance v3, Landroid/content/ComponentName;
+-
+-    const-string v4, "com.xiaomi.scanner.module.code.app.BarCodeScannerReceiver"
+-
+-    invoke-direct {v3, v2, v4}, Landroid/content/ComponentName;-><init>(Ljava/lang/String;Ljava/lang/String;)V
+-
+-    invoke-virtual {v1, v3}, Landroid/content/Intent;->setComponent(Landroid/content/ComponentName;)Landroid/content/Intent;
+-
+-    const-string/jumbo v2, "result"
+-
+-    invoke-virtual {v1, v2, p1}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+-
+-    invoke-virtual {p0, v1}, Landroid/content/Context;->sendBroadcast(Landroid/content/Intent;)V
++    invoke-static {p0, p1}, Lcom/android/camera/qrcode/QrCodeResult;->open(Landroid/app/Activity;Ljava/lang/String;)V
+ 
+     invoke-virtual {v0}, Lcom/xiaomi/camera/base/viewmodels/CameraMainViewModel;->d()LN9/d;
+ 
+diff --git a/smali/com/android/camera/qrcode/QrCodeResult.smali b/smali/com/android/camera/qrcode/QrCodeResult.smali
+new file mode 100644
+index 00000000..010b40d5
+--- /dev/null
++++ b/smali/com/android/camera/qrcode/QrCodeResult.smali
+@@ -0,0 +1,579 @@
++.class public final Lcom/android/camera/qrcode/QrCodeResult;
++.super Ljava/lang/Object;
++.source "QrCodeResult.java"
++
++
++# direct methods
++.method private constructor <init>()V
++    .registers 1
++
++    .line 14
++    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
++
++    return-void
++.end method
++
++.method private static addWifiNetwork(Landroid/app/Activity;Ljava/lang/String;)Z
++    .registers 16
++
++    .line 54
++    invoke-virtual {p1}, Ljava/lang/String;->length()I
++
++    move-result v0
++
++    const-string v1, ""
++
++    const/4 v2, 0x0
++
++    const/4 v3, 0x0
++
++    const/4 v4, 0x5
++
++    move v6, v3
++
++    move v5, v4
++
++    move-object v4, v2
++
++    :goto_c
++    const/4 v7, 0x1
++
++    if-ge v5, v0, :cond_aa
++
++    .line 56
++    invoke-virtual {p1, v5}, Ljava/lang/String;->charAt(I)C
++
++    move-result v8
++
++    const/16 v9, 0x3b
++
++    if-ne v8, v9, :cond_1a
++
++    add-int/lit8 v5, v5, 0x1
++
++    goto :goto_c
++
++    :cond_1a
++    const/16 v8, 0x3a
++
++    .line 60
++    invoke-virtual {p1, v8, v5}, Ljava/lang/String;->indexOf(II)I
++
++    move-result v8
++
++    if-gez v8, :cond_24
++
++    goto/16 :goto_aa
++
++    .line 64
++    :cond_24
++    invoke-virtual {p1, v5, v8}, Ljava/lang/String;->substring(II)Ljava/lang/String;
++
++    move-result-object v5
++
++    .line 65
++    new-instance v10, Ljava/lang/StringBuilder;
++
++    invoke-direct {v10}, Ljava/lang/StringBuilder;-><init>()V
++
++    add-int/lit8 v8, v8, 0x1
++
++    :goto_2f
++    if-ge v8, v0, :cond_50
++
++    add-int/lit8 v11, v8, 0x1
++
++    .line 68
++    invoke-virtual {p1, v8}, Ljava/lang/String;->charAt(I)C
++
++    move-result v12
++
++    const/16 v13, 0x5c
++
++    if-ne v12, v13, :cond_47
++
++    if-ge v11, v0, :cond_47
++
++    add-int/lit8 v8, v8, 0x2
++
++    .line 70
++    invoke-virtual {p1, v11}, Ljava/lang/String;->charAt(I)C
++
++    move-result v11
++
++    invoke-virtual {v10, v11}, Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;
++
++    goto :goto_2f
++
++    :cond_47
++    if-ne v12, v9, :cond_4b
++
++    move v8, v11
++
++    goto :goto_50
++
++    .line 74
++    :cond_4b
++    invoke-virtual {v10, v12}, Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;
++
++    move v8, v11
++
++    goto :goto_2f
++
++    .line 77
++    :cond_50
++    :goto_50
++    invoke-virtual {v10}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
++
++    move-result-object v9
++
++    .line 78
++    invoke-virtual {v5}, Ljava/lang/String;->hashCode()I
++
++    invoke-virtual {v5}, Ljava/lang/String;->hashCode()I
++
++    move-result v10
++
++    const/4 v11, -0x1
++
++    sparse-switch v10, :sswitch_data_126
++
++    :goto_5f
++    move v7, v11
++
++    goto :goto_8a
++
++    :sswitch_61
++    const-string v7, "T"
++
++    invoke-virtual {v5, v7}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v7
++
++    if-nez v7, :cond_6a
++
++    goto :goto_5f
++
++    :cond_6a
++    const/4 v7, 0x3
++
++    goto :goto_8a
++
++    :sswitch_6c
++    const-string v7, "S"
++
++    invoke-virtual {v5, v7}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v7
++
++    if-nez v7, :cond_75
++
++    goto :goto_5f
++
++    :cond_75
++    const/4 v7, 0x2
++
++    goto :goto_8a
++
++    :sswitch_77
++    const-string v10, "P"
++
++    invoke-virtual {v5, v10}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v10
++
++    if-nez v10, :cond_8a
++
++    goto :goto_5f
++
++    :sswitch_80
++    const-string v7, "H"
++
++    invoke-virtual {v5, v7}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
++
++    move-result v7
++
++    if-nez v7, :cond_89
++
++    goto :goto_5f
++
++    :cond_89
++    move v7, v3
++
++    :cond_8a
++    :goto_8a
++    packed-switch v7, :pswitch_data_138
++
++    .line 92
++    invoke-virtual {v5}, Ljava/lang/String;->isEmpty()Z
++
++    move-result v5
++
++    if-nez v5, :cond_a7
++
++    return v3
++
++    :pswitch_94
++    move-object v1, v9
++
++    goto :goto_a7
++
++    .line 83
++    :pswitch_96
++    invoke-static {v9}, Lcom/android/camera/qrcode/QrCodeResult;->unquote(Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v2
++
++    goto :goto_a7
++
++    .line 86
++    :pswitch_9b
++    invoke-static {v9}, Lcom/android/camera/qrcode/QrCodeResult;->unquote(Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v4
++
++    goto :goto_a7
++
++    .line 89
++    :pswitch_a0
++    const-string v5, "true"
++
++    invoke-virtual {v5, v9}, Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z
++
++    move-result v5
++
++    move v6, v5
++
++    :cond_a7
++    :goto_a7
++    move v5, v8
++
++    goto/16 :goto_c
++
++    :cond_aa
++    :goto_aa
++    if-eqz v2, :cond_125
++
++    .line 98
++    invoke-virtual {v2}, Ljava/lang/String;->isEmpty()Z
++
++    move-result p1
++
++    if-eqz p1, :cond_b4
++
++    goto/16 :goto_125
++
++    .line 102
++    :cond_b4
++    new-instance p1, Landroid/net/wifi/WifiNetworkSuggestion$Builder;
++
++    invoke-direct {p1}, Landroid/net/wifi/WifiNetworkSuggestion$Builder;-><init>()V
++
++    .line 103
++    invoke-virtual {p1, v2}, Landroid/net/wifi/WifiNetworkSuggestion$Builder;->setSsid(Ljava/lang/String;)Landroid/net/wifi/WifiNetworkSuggestion$Builder;
++
++    move-result-object p1
++
++    .line 104
++    invoke-virtual {p1, v6}, Landroid/net/wifi/WifiNetworkSuggestion$Builder;->setIsHiddenSsid(Z)Landroid/net/wifi/WifiNetworkSuggestion$Builder;
++
++    move-result-object p1
++
++    if-eqz v4, :cond_cc
++
++    .line 105
++    invoke-virtual {v4}, Ljava/lang/String;->isEmpty()Z
++
++    move-result v0
++
++    if-eqz v0, :cond_ca
++
++    goto :goto_cc
++
++    :cond_ca
++    move v0, v3
++
++    goto :goto_cd
++
++    :cond_cc
++    :goto_cc
++    move v0, v7
++
++    .line 106
++    :goto_cd
++    const-string v2, "nopass"
++
++    invoke-virtual {v2, v1}, Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z
++
++    move-result v2
++
++    if-nez v2, :cond_108
++
++    invoke-virtual {v1}, Ljava/lang/String;->isEmpty()Z
++
++    move-result v2
++
++    if-eqz v2, :cond_de
++
++    if-eqz v0, :cond_de
++
++    goto :goto_108
++
++    :cond_de
++    if-eqz v0, :cond_e1
++
++    return v3
++
++    .line 110
++    :cond_e1
++    const-string v0, "SAE"
++
++    invoke-virtual {v0, v1}, Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z
++
++    move-result v0
++
++    if-eqz v0, :cond_ed
++
++    .line 111
++    invoke-virtual {p1, v4}, Landroid/net/wifi/WifiNetworkSuggestion$Builder;->setWpa3Passphrase(Ljava/lang/String;)Landroid/net/wifi/WifiNetworkSuggestion$Builder;
++
++    goto :goto_108
++
++    .line 112
++    :cond_ed
++    const-string v0, "WPA"
++
++    invoke-virtual {v0, v1}, Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z
++
++    move-result v0
++
++    if-nez v0, :cond_105
++
++    const-string v0, "WPA2"
++
++    invoke-virtual {v0, v1}, Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z
++
++    move-result v0
++
++    if-nez v0, :cond_105
++
++    .line 113
++    invoke-virtual {v1}, Ljava/lang/String;->isEmpty()Z
++
++    move-result v0
++
++    if-eqz v0, :cond_104
++
++    goto :goto_105
++
++    :cond_104
++    return v3
++
++    .line 114
++    :cond_105
++    :goto_105
++    invoke-virtual {p1, v4}, Landroid/net/wifi/WifiNetworkSuggestion$Builder;->setWpa2Passphrase(Ljava/lang/String;)Landroid/net/wifi/WifiNetworkSuggestion$Builder;
++
++    .line 120
++    :cond_108
++    :goto_108
++    new-instance v0, Ljava/util/ArrayList;
++
++    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
++
++    .line 122
++    :try_start_10d
++    invoke-virtual {p1}, Landroid/net/wifi/WifiNetworkSuggestion$Builder;->build()Landroid/net/wifi/WifiNetworkSuggestion;
++
++    move-result-object p1
++
++    invoke-virtual {v0, p1}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
++    :try_end_114
++    .catch Ljava/lang/IllegalArgumentException; {:try_start_10d .. :try_end_114} :catch_125
++    .catch Ljava/lang/IllegalStateException; {:try_start_10d .. :try_end_114} :catch_125
++
++    .line 126
++    new-instance p1, Landroid/content/Intent;
++
++    const-string v1, "android.settings.WIFI_ADD_NETWORKS"
++
++    invoke-direct {p1, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
++
++    const-string v1, "android.provider.extra.WIFI_NETWORK_LIST"
++
++    .line 127
++    invoke-virtual {p1, v1, v0}, Landroid/content/Intent;->putParcelableArrayListExtra(Ljava/lang/String;Ljava/util/ArrayList;)Landroid/content/Intent;
++
++    move-result-object p1
++
++    .line 129
++    :try_start_121
++    invoke-virtual {p0, p1}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
++    :try_end_124
++    .catch Landroid/content/ActivityNotFoundException; {:try_start_121 .. :try_end_124} :catch_125
++
++    return v7
++
++    :catch_125
++    :cond_125
++    :goto_125
++    return v3
++
++    :sswitch_data_126
++    .sparse-switch
++        0x48 -> :sswitch_80
++        0x50 -> :sswitch_77
++        0x53 -> :sswitch_6c
++        0x54 -> :sswitch_61
++    .end sparse-switch
++
++    :pswitch_data_138
++    .packed-switch 0x0
++        :pswitch_a0
++        :pswitch_9b
++        :pswitch_96
++        :pswitch_94
++    .end packed-switch
++.end method
++
++.method public static open(Landroid/app/Activity;Ljava/lang/String;)V
++    .registers 8
++
++    const/4 v4, 0x0
++
++    const/4 v5, 0x5
++
++    const/4 v1, 0x1
++
++    const/4 v2, 0x0
++
++    .line 17
++    const-string v3, "WIFI:"
++
++    move-object v0, p1
++
++    invoke-virtual/range {v0 .. v5}, Ljava/lang/String;->regionMatches(ZILjava/lang/String;II)Z
++
++    move-result p1
++
++    if-eqz p1, :cond_14
++
++    invoke-static {p0, v0}, Lcom/android/camera/qrcode/QrCodeResult;->addWifiNetwork(Landroid/app/Activity;Ljava/lang/String;)Z
++
++    move-result p1
++
++    if-eqz p1, :cond_14
++
++    return-void
++
++    .line 23
++    :cond_14
++    invoke-static {v0}, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
++
++    move-result-object p1
++
++    .line 24
++    invoke-virtual {p1}, Landroid/net/Uri;->getScheme()Ljava/lang/String;
++
++    move-result-object v1
++
++    if-eqz v1, :cond_2f
++
++    .line 25
++    new-instance v1, Landroid/content/Intent;
++
++    const-string v2, "android.intent.action.VIEW"
++
++    invoke-direct {v1, v2, p1}, Landroid/content/Intent;-><init>(Ljava/lang/String;Landroid/net/Uri;)V
++
++    const-string p1, "android.intent.category.BROWSABLE"
++
++    .line 26
++    invoke-virtual {v1, p1}, Landroid/content/Intent;->addCategory(Ljava/lang/String;)Landroid/content/Intent;
++
++    move-result-object p1
++
++    .line 28
++    :try_start_2b
++    invoke-virtual {p0, p1}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
++    :try_end_2e
++    .catch Landroid/content/ActivityNotFoundException; {:try_start_2b .. :try_end_2e} :catch_2f
++
++    return-void
++
++    .line 36
++    :catch_2f
++    :cond_2f
++    new-instance p1, Landroid/content/Intent;
++
++    const-string v1, "android.intent.action.SEND"
++
++    invoke-direct {p1, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
++
++    const-string v1, "text/plain"
++
++    .line 37
++    invoke-virtual {p1, v1}, Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;
++
++    move-result-object p1
++
++    const-string v1, "android.intent.extra.TEXT"
++
++    .line 38
++    invoke-virtual {p1, v1, v0}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
++
++    move-result-object p1
++
++    const/4 v0, 0x0
++
++    .line 39
++    invoke-static {p1, v0}, Landroid/content/Intent;->createChooser(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;
++
++    move-result-object p1
++
++    invoke-virtual {p0, p1}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
++
++    return-void
++.end method
++
++.method private static unquote(Ljava/lang/String;)Ljava/lang/String;
++    .registers 5
++
++    .line 137
++    invoke-virtual {p0}, Ljava/lang/String;->length()I
++
++    move-result v0
++
++    const/4 v1, 0x2
++
++    if-lt v0, v1, :cond_1c
++
++    const/4 v1, 0x0
++
++    .line 138
++    invoke-virtual {p0, v1}, Ljava/lang/String;->charAt(I)C
++
++    move-result v1
++
++    const/16 v2, 0x22
++
++    if-ne v1, v2, :cond_1c
++
++    const/4 v1, 0x1
++
++    sub-int/2addr v0, v1
++
++    invoke-virtual {p0, v0}, Ljava/lang/String;->charAt(I)C
++
++    move-result v3
++
++    if-ne v3, v2, :cond_1c
++
++    .line 139
++    invoke-virtual {p0, v1, v0}, Ljava/lang/String;->substring(II)Ljava/lang/String;
++
++    move-result-object p0
++
++    :cond_1c
++    return-object p0
++.end method
+diff --git a/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali b/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
+index a0bb37d8..d8469ae9 100644
+--- a/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
++++ b/smali_classes2/com/android/camera/fragment/settings/CameraCapturePreferenceFragment.smali
+@@ -136,6 +136,9 @@
+ 
+     move-result v4
+ 
++    # The camera handles QR results itself, so Scanner is not required
++    const/4 v4, 0x1
++
+     if-nez v4, :cond_7e
+ 
+     sget-boolean v4, Lu7/c;->m:Z
+diff --git a/smali_classes2/com/android/camera/fragment/settings/capture/SmartGuideFragment.smali b/smali_classes2/com/android/camera/fragment/settings/capture/SmartGuideFragment.smali
+index 843bc68a..9f18ae93 100644
+--- a/smali_classes2/com/android/camera/fragment/settings/capture/SmartGuideFragment.smali
++++ b/smali_classes2/com/android/camera/fragment/settings/capture/SmartGuideFragment.smali
+@@ -393,6 +393,9 @@
+ 
+     move-result v0
+ 
++    # The camera handles QR results itself, so Scanner is not required
++    const/4 v0, 0x1
++
+     if-nez v0, :cond_53
+ 
+     sget-boolean v0, Lu7/c;->m:Z
+diff --git a/smali_classes5/Ba/a.smali b/smali_classes5/Ba/a.smali
+index 21ac3ae7..36e10cd7 100644
+--- a/smali_classes5/Ba/a.smali
++++ b/smali_classes5/Ba/a.smali
+@@ -34,6 +34,9 @@
+ 
+     move-result v0
+ 
++    # The camera handles QR results itself, so Scanner is not required
++    const/4 v0, 0x1
++
+     if-nez v0, :cond_22
+ 
+     sget-boolean v0, Lu7/c;->m:Z
+diff --git a/smali_classes6/Ac/b.smali b/smali_classes6/Ac/b.smali
+index e010b35e..f3999ae9 100644
+--- a/smali_classes6/Ac/b.smali
++++ b/smali_classes6/Ac/b.smali
+@@ -62,6 +62,9 @@
+ 
+     move-result v0
+ 
++    # The camera handles QR results itself, so Scanner is not required
++    const/4 v0, 0x1
++
+     if-nez v0, :cond_7b
+ 
+     sget-boolean v0, Lu7/c;->m:Z
+-- 
+2.56.1
+
