@@ -46,12 +46,14 @@ and night-indicator changes still need an on-device check.
 | Item | Value |
 | --- | --- |
 | File | `out/target/product/fuxi/crDroidAndroid-17.0-20261215-fuxi-v13.2.zip` |
-| sha256 | `d98c035a884a8f22b37fd6159b79434f582e47addc0e775a4ec8f01a19a03da6` |
-| Built | 2026-12-15 08:22 |
-| Camera APK inside | Same code as `MiuiCamera-stable-20261215.apk` (`classes.dex` matches byte-for-byte; the build re-signs and re-aligns it with the platform key). |
+| sha256 | `4b38e86b00f661022dfbb8d94cf6c88e27b3087ce3c1ab3677a092421b740e5b` |
+| Built | 2026-12-15 13:05 |
+| Camera APK inside | Same code as the fixed `MiuiCamera-stable-20261215.apk` (all seven `classes*.dex` entries match byte-for-byte; the build re-signs and re-aligns it with the platform key). |
 
-This build carries the updated camera patches (`0019`, `0023`,
-`0033`, `0034`), the earlier QR camera patch (`0033`), the tele
+This build carries the fixed camera APK (`f8782dd0…`), including the
+`0019` HLG verifier fix so the preview starts, plus the updated camera
+patches (`0019`, `0023`, `0033`, `0034`), the earlier QR camera patch
+(`0033`), the tele
 auto-night threshold change (`375`), the gralloc dma-buf heaps fix
 (`090e275` in `sm8550-common`), the Auto HBM brightness restore fix
 (`d357683` in `fuxi`), the charger blank-state worker
