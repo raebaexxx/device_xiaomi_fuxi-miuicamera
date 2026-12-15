@@ -24,19 +24,22 @@ RAW work is ever resumed.
 | Item | Value |
 | --- | --- |
 | File | `camera-test/apks/MiuiCamera-stable-20261215.apk` |
-| sha256 | `933ba50d5ef271b496cd0796d03538f9ff392143c8641a573ec5c4ea6cff552d` |
-| Vendor commit | `a6e1724` in `vendor/xiaomi/fuxi-miuicamera`, branch `a17` |
+| sha256 | `f8782dd09d60e112a5e59e482f1b0046482805a6cb3e8f58e3e110004c547027` |
+| Vendor commit | `a0e325c` in `vendor/xiaomi/fuxi-miuicamera`, branch `a17` |
 | Base | stock MiuiCamera 6.4.000430.0 |
 | Signature | platform |
 
 The APK is built from the stable set with the updated `0019` (HLG HDR
 and Log Video mutual exclusion), `0023` (reset the front-screen-flash
 state on lifecycle transitions), `0033` (hardened QR handling) and the
-new `0034` (night indicator for every auto-night capture). EIS toggle
-behavior was confirmed earlier with the same `0030` patch: the icon
-stays visible, EIS off falls back to OIS, EIS on uses EIS. The QR scan,
-HLG/Log mutex, front-flash reset and night-indicator changes still need
-an on-device check.
+new `0034` (night indicator for every auto-night capture). The `0019`
+HLG block now initializes `v4` to `0` before the `BasePreferenceFragment`
+check; without it the verifier rejected `A3/J0` and the preview never
+started. The fixed APK was checked on device: preview frames arrive and
+the blur cover is dismissed. EIS toggle behavior was confirmed earlier
+with the same `0030` patch: the icon stays visible, EIS off falls back
+to OIS, EIS on uses EIS. The QR scan, HLG/Log mutex, front-flash reset
+and night-indicator changes still need an on-device check.
 
 ## Current OTA
 
