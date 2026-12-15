@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 00:50:00 +0100
+Subject: [PATCH] Show the night indicator for every auto night capture
+
+With Auto night mode on, the moon tip next to the shutter only appeared
+when the predicted night capture took longer than 800 ms (DeviceFeature
+R(), the same value on every device class). Shorter auto night captures,
+the common case around 1x/3.2x in lamp-lit or street-light scenes where
+the HAL predicts ~0.5-0.8 s, still went through the night pipeline
+(supernight=on, ArcSoft SLL merge), but silently: there was no indicator
+and no way to tap night off for that shot.
+
+Compare the predicted duration against 0 instead of R() in both tip
+branches of SuperNightCbImageImpl's update, so the tip follows the actual
+night decision. R() is left alone because it also drives capture timing
+(sound delay and long exposure handling in Z5/Y, Z5/c0 and f0/r0). The tip
+label rounds the duration to whole seconds, so clamp it to at least 1 to
+avoid "0s" for captures under half a second.
+---
+ smali_classes2/A3/H1.smali | 17 +++++++----------
+ 1 file changed, 7 insertions(+), 10 deletions(-)
+
+diff --git a/smali_classes2/A3/H1.smali b/smali_classes2/A3/H1.smali
+index 6e3e65e..c4966e0 100644
+--- a/smali_classes2/A3/H1.smali
++++ b/smali_classes2/A3/H1.smali
+@@ -111,11 +111,7 @@
+ 
+     if-nez v2, :cond_1
+ 
+-    invoke-virtual {v3}, L릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢;->R()I
+-
+-    move-result v2
+-
+-    if-le v1, v2, :cond_1
++    if-lez v1, :cond_1
+ 
+     invoke-static {}, LV3/B;->impl()Ljava/util/Optional;
+ 
+@@ -291,11 +287,7 @@
+     goto :goto_1
+ 
+     :cond_3
+-    invoke-virtual {v3}, L릯릣릡맢릡릥맢릨릩릺릥릯릩맢릯릣릡릡릣릢맢릏릣릡릡릣릢;->R()I
+-
+-    move-result p1
+-
+-    if-le v1, p1, :cond_4
++    if-lez v1, :cond_4
+ 
+     invoke-interface {p0}, Lhb/a;->getNightManager()Lv3/B;
+ 
+@@ -311,6 +303,11 @@
+ 
+     move-result v0
+ 
++    if-nez v0, :cond_night_tip_secs
++
++    const/4 v0, 0x1
++
++    :cond_night_tip_secs
+     invoke-virtual {p1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+ 
+     invoke-static {}, LV3/o;->impl()Ljava/util/Optional;
+-- 
+2.56.0
+

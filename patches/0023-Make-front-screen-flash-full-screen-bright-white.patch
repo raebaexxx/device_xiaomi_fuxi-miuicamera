@@ -1,6 +1,6 @@
-From a62f14902f91424f684308dbdb4c5f0b5da7e30b Mon Sep 17 00:00:00 2001
+From 3e4a0aa949155b27d0702d786014b425056afb3d Mon Sep 17 00:00:00 2001
 From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
-Date: Wed, 9 Dec 2026 00:10:01 +0100
+Date: Tue, 15 Dec 2026 01:54:20 +0100
 Subject: [PATCH] Make front screen flash full-screen pure white at max
  brightness
 
@@ -13,14 +13,17 @@ Add FlashHaloView.setFullScreenFlash(Z) invoked from Z5/V on mode 104
 capture start (applyType 3/6) and end (applyType 7) to paint the entire
 view pure #FFFFFFFF white during exposure, raise halo and screen light
 brightness (LY/a.a and LZ5/e.T) to 1.0f / 255, and set preview halo
-alpha to opaque 0xff.
+alpha to opaque 0xff. Reset sFullScreenFlash on FlashHaloView creation,
+onDetachedFromWindow(), FragmentHaloBase halo hide (Fc when !LY/a.b),
+and FragmentHaloBase.unRegister() so an aborted capture can never leave
+the viewfinder stuck solid white.
 ---
  smali/Y/a.smali                               |   2 +-
  smali_classes2/Z5/V.smali                     | 180 ++++++++++--------
  smali_classes2/Z5/e.smali                     |   2 +
- .../fragment/halo/FragmentHaloBase.smali      |   4 +-
- .../com/android/camera/ui/FlashHaloView.smali |  66 +++++++
- 5 files changed, 173 insertions(+), 81 deletions(-)
+ .../fragment/halo/FragmentHaloBase.smali      |  12 +-
+ .../com/android/camera/ui/FlashHaloView.smali |  80 ++++++++
+ 5 files changed, 195 insertions(+), 81 deletions(-)
 
 diff --git a/smali/Y/a.smali b/smali/Y/a.smali
 index c96e382..9f504b9 100644
@@ -473,7 +476,7 @@ index bb366c2..9eb1b66 100644
      .packed-switch 0x67
          :pswitch_9
 diff --git a/smali_classes2/Z5/e.smali b/smali_classes2/Z5/e.smali
-index 9a2ec05..86a1f15 100644
+index a07b55f..5407209 100644
 --- a/smali_classes2/Z5/e.smali
 +++ b/smali_classes2/Z5/e.smali
 @@ -7041,6 +7041,8 @@
@@ -486,10 +489,21 @@ index 9a2ec05..86a1f15 100644
  .end method
  
 diff --git a/smali_classes2/com/android/camera/fragment/halo/FragmentHaloBase.smali b/smali_classes2/com/android/camera/fragment/halo/FragmentHaloBase.smali
-index d989c9b..6d92c25 100644
+index d989c9b..aa9c3aa 100644
 --- a/smali_classes2/com/android/camera/fragment/halo/FragmentHaloBase.smali
 +++ b/smali_classes2/com/android/camera/fragment/halo/FragmentHaloBase.smali
-@@ -110,7 +110,7 @@
+@@ -76,6 +76,10 @@
+     goto :goto_0
+ 
+     :cond_1
++    const/4 v2, 0x0
++
++    sput-boolean v2, Lcom/android/camera/ui/FlashHaloView;->sFullScreenFlash:Z
++
+     const/high16 v2, -0x40800000    # -1.0f
+ 
+     :goto_0
+@@ -110,7 +114,7 @@
  
      iget-object v0, p0, Lcom/android/camera/fragment/halo/FragmentHaloBase;->a:Lcom/android/camera/ui/FlashHaloView;
  
@@ -498,7 +512,7 @@ index d989c9b..6d92c25 100644
  
      invoke-virtual {v0, v1, p1}, Lcom/android/camera/ui/FlashHaloView;->i(II)V
  
-@@ -225,7 +225,7 @@
+@@ -225,7 +229,7 @@
  
      iget-object v1, p0, Lcom/android/camera/fragment/halo/FragmentHaloBase;->a:Lcom/android/camera/ui/FlashHaloView;
  
@@ -507,8 +521,19 @@ index d989c9b..6d92c25 100644
  
      invoke-virtual {v1, v3, v2}, Lcom/android/camera/ui/FlashHaloView;->i(II)V
  
+@@ -918,6 +922,10 @@
+ 
+     invoke-super {p0, p1}, Lcom/android/camera/fragment/AbstractFragment;->unRegister(LS3/f;)V
+ 
++    const/4 v0, 0x0
++
++    sput-boolean v0, Lcom/android/camera/ui/FlashHaloView;->sFullScreenFlash:Z
++
+     const-class v0, LV3/X;
+ 
+     check-cast p1, LS3/g;
 diff --git a/smali_classes2/com/android/camera/ui/FlashHaloView.smali b/smali_classes2/com/android/camera/ui/FlashHaloView.smali
-index 8c7b9cb..47823df 100644
+index 8c7b9cb..69f18fc 100644
 --- a/smali_classes2/com/android/camera/ui/FlashHaloView.smali
 +++ b/smali_classes2/com/android/camera/ui/FlashHaloView.smali
 @@ -6,6 +6,18 @@
@@ -530,7 +555,16 @@ index 8c7b9cb..47823df 100644
  
  # instance fields
  .field public g0:Z
-@@ -71,6 +83,12 @@
+@@ -63,6 +75,8 @@
+ 
+     iput-boolean p1, p0, Lcom/android/camera/ui/FlashHaloView;->g0:Z
+ 
++    sput-boolean p1, Lcom/android/camera/ui/FlashHaloView;->sFullScreenFlash:Z
++
+     const/4 p1, 0x4
+ 
+     new-array p1, p1, [F
+@@ -71,6 +85,12 @@
  
      iput-object p1, p0, Lcom/android/camera/ui/FlashHaloView;->l0:[F
  
@@ -543,7 +577,7 @@ index 8c7b9cb..47823df 100644
      return-void
  
      nop
-@@ -269,9 +287,57 @@
+@@ -269,9 +289,69 @@
      return-void
  .end method
  
@@ -581,6 +615,18 @@ index 8c7b9cb..47823df 100644
 +    invoke-virtual {v0}, Landroid/view/View;->postInvalidate()V
 +
 +    :cond_0
++    return-void
++.end method
++
++.method protected onDetachedFromWindow()V
++    .locals 1
++
++    invoke-super {p0}, Landroid/view/View;->onDetachedFromWindow()V
++
++    const/4 v0, 0x0
++
++    sput-boolean v0, Lcom/android/camera/ui/FlashHaloView;->sFullScreenFlash:Z
++
 +    return-void
 +.end method
 +

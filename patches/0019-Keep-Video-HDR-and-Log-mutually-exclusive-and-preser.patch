@@ -1,21 +1,29 @@
-From 0c9a24767debedfd90ec749153d00e087d7da8de Mon Sep 17 00:00:00 2001
+From 7daebd8cbe9807571a7bf3afd0bd7e3baf9e9e0a Mon Sep 17 00:00:00 2001
 From: Oliwier Krawczyk <36317711+TheMysticle@users.noreply.github.com>
-Date: Mon, 7 Dec 2026 19:13:16 +0100
+Date: Tue, 15 Dec 2026 01:54:20 +0100
 Subject: [PATCH] Keep Video HDR and Log mutually exclusive and preserve LOG
  button
 
-Turn off Video/Menu HDR (Lb0/H) and HLG HDR10 (Lc0/a) when enabling Log Video in ConfigChangeImpl, and turn off Log Video (updating the 0x104 TopBar toggle and removing the LUT panel) whenever Video HDR (including h7() video HDR mutex) or HLG HDR10 is turned on, preventing CamX capture session failures. Also add DataRepositoryVideo.isRearVideoLogSupported() querying DataItemGlobal.z() + Camera2DataContainer.Q(id) so the LOG TopBar toggle never disappears when flipping from Front back to Rear.
+Turn off Video/Menu HDR (Lb0/H), HDR10/HDR10+ (Lc0/a), and HLG HDR
+(Lc0/b, across both camera configs) when enabling Log Video in
+ConfigChangeImpl, and turn off Log Video (0xa2, 0xb4, 0xa4; updating
+the 0x104 TopBar toggle and removing the LUT panel) whenever Video HDR
+(including h7() video HDR mutex), HDR10/HDR10+, or HLG HDR is turned on,
+preventing CamX capture session failures. Also add
+DataRepositoryVideo.isRearVideoLogSupported() querying DataItemGlobal.z()
++ Camera2DataContainer.Q(id) so the LOG TopBar toggle never disappears
+when flipping from Front back to Rear.
 ---
- smali/K1/d.smali                              |  20 +---
- smali/P1/c.smali                              |  20 +---
- smali/com/android/camera/data/data/r.smali    |  35 ++++++
- .../camera/features/mode/pro/rec/a.smali      |  20 +---
- smali_classes2/A3/J0.smali                    | 109 ++++++++++++++++++
- .../CameraCamcorderPreferenceFragment.smali   |  13 +++
- 6 files changed, 160 insertions(+), 57 deletions(-)
+ smali/K1/d.smali                              |  20 +--
+ smali/P1/c.smali                              |  20 +--
+ smali/com/android/camera/data/data/r.smali    |  35 ++++
+ .../camera/features/mode/pro/rec/a.smali      |  20 +--
+ smali_classes2/A3/J0.smali                    | 159 ++++++++++++++++++
+ .../CameraCamcorderPreferenceFragment.smali   |  21 ++-
+ 6 files changed, 217 insertions(+), 58 deletions(-)
 
 diff --git a/smali/K1/d.smali b/smali/K1/d.smali
-index 9cdbcecb..8324f1e3 100644
+index 9cdbcec..8324f1e 100644
 --- a/smali/K1/d.smali
 +++ b/smali/K1/d.smali
 @@ -614,25 +614,7 @@
@@ -46,7 +54,7 @@ index 9cdbcecb..8324f1e3 100644
      move-result p0
  
 diff --git a/smali/P1/c.smali b/smali/P1/c.smali
-index 8da66436..d7f32e13 100644
+index 8da6643..d7f32e1 100644
 --- a/smali/P1/c.smali
 +++ b/smali/P1/c.smali
 @@ -161,25 +161,7 @@
@@ -77,7 +85,7 @@ index 8da66436..d7f32e13 100644
      move-result p0
  
 diff --git a/smali/com/android/camera/data/data/r.smali b/smali/com/android/camera/data/data/r.smali
-index f9c6ae3e..3e1ee6e7 100644
+index f9c6ae3..3e1ee6e 100644
 --- a/smali/com/android/camera/data/data/r.smali
 +++ b/smali/com/android/camera/data/data/r.smali
 @@ -1304,6 +1304,41 @@
@@ -123,7 +131,7 @@ index f9c6ae3e..3e1ee6e7 100644
      .locals 3
  
 diff --git a/smali/com/android/camera/features/mode/pro/rec/a.smali b/smali/com/android/camera/features/mode/pro/rec/a.smali
-index de81495d..578f6811 100644
+index de81495..578f681 100644
 --- a/smali/com/android/camera/features/mode/pro/rec/a.smali
 +++ b/smali/com/android/camera/features/mode/pro/rec/a.smali
 @@ -166,25 +166,7 @@
@@ -154,7 +162,7 @@ index de81495d..578f6811 100644
      move-result v1
  
 diff --git a/smali_classes2/A3/J0.smali b/smali_classes2/A3/J0.smali
-index f14ecd9b..5c055369 100644
+index f14ecd9..0fe7936 100644
 --- a/smali_classes2/A3/J0.smali
 +++ b/smali_classes2/A3/J0.smali
 @@ -12217,6 +12217,8 @@
@@ -186,7 +194,7 @@ index f14ecd9b..5c055369 100644
      invoke-static {}, LZ/a;->j()Lf0/q0;
  
      move-result-object v8
-@@ -26524,6 +26532,66 @@
+@@ -26524,6 +26532,116 @@
  
      invoke-virtual {v0, v2}, LA3/J0;->Qc(F)V
  
@@ -233,27 +241,77 @@ index f14ecd9b..5c055369 100644
 +
 +    invoke-virtual {v2, v3}, LU9/b;->v(Ljava/lang/Class;)Ljava/lang/Object;
 +
-+    move-result-object v2
++    move-result-object v3
 +
-+    check-cast v2, Lc0/a;
++    check-cast v3, Lc0/a;
 +
-+    if-eqz v2, :cond_log_hlg_skip
++    if-eqz v3, :cond_log_hdr10_skip
 +
-+    invoke-virtual {v2, v1}, Lc0/a;->l(I)Z
++    invoke-virtual {v3, v1}, Lc0/a;->l(I)Z
++
++    move-result v4
++
++    if-eqz v4, :cond_log_hdr10_skip
++
++    const/4 v4, 0x0
++
++    invoke-virtual {v3, v4}, Lc0/a;->s(Z)V
++
++    :cond_log_hdr10_skip
++    const-string/jumbo v3, "pref_hlg_video_mode_key"
++
++    const/4 v4, 0x0
++
++    invoke-virtual {v2, v3, v4}, LU9/a;->g(Ljava/lang/String;Z)Z
 +
 +    move-result v3
 +
 +    if-eqz v3, :cond_log_hlg_skip
 +
-+    const/4 v3, 0x0
++    const-class v3, Lc0/b;
 +
-+    invoke-virtual {v2, v3}, Lc0/a;->s(Z)V
++    invoke-virtual {v2, v3}, LU9/b;->v(Ljava/lang/Class;)Ljava/lang/Object;
++
++    move-result-object v3
++
++    check-cast v3, Lc0/b;
++
++    if-eqz v3, :cond_log_hlg_skip
++
++    invoke-virtual {v3, v4}, Lc0/b;->m(Z)V
 +
 +    :cond_log_hlg_skip
++    invoke-static {}, Lcom/android/camera/fragment/settings/BasePreferenceFragment;->ve()Lb0/Y0;
++
++    move-result-object v2
++
++    if-eqz v2, :cond_log_hlg_other_skip
++
++    const-string/jumbo v3, "pref_hlg_video_mode_key"
++
++    invoke-virtual {v2, v3, v4}, LU9/a;->g(Ljava/lang/String;Z)Z
++
++    move-result v3
++
++    if-eqz v3, :cond_log_hlg_other_skip
++
++    const-class v3, Lc0/b;
++
++    invoke-virtual {v2, v3}, LU9/b;->v(Ljava/lang/Class;)Ljava/lang/Object;
++
++    move-result-object v3
++
++    check-cast v3, Lc0/b;
++
++    if-eqz v3, :cond_log_hlg_other_skip
++
++    invoke-virtual {v3, v4}, Lc0/b;->m(Z)V
++
++    :cond_log_hlg_other_skip
      :cond_10
      :goto_3
      invoke-virtual {v0, v1, v6}, LA3/J0;->s(IZ)V
-@@ -35369,3 +35437,44 @@
+@@ -35369,3 +35487,44 @@
      :goto_4
      return v1
  .end method
@@ -299,26 +357,41 @@ index f14ecd9b..5c055369 100644
 +    return-void
 +.end method
 diff --git a/smali_classes2/com/android/camera/fragment/settings/CameraCamcorderPreferenceFragment.smali b/smali_classes2/com/android/camera/fragment/settings/CameraCamcorderPreferenceFragment.smali
-index bd3899d2..f7e9f7e7 100644
+index bd3899d..7cf172e 100644
 --- a/smali_classes2/com/android/camera/fragment/settings/CameraCamcorderPreferenceFragment.smali
 +++ b/smali_classes2/com/android/camera/fragment/settings/CameraCamcorderPreferenceFragment.smali
-@@ -1878,6 +1878,19 @@
+@@ -1852,6 +1852,26 @@
+     invoke-virtual {v0, v1}, Landroidx/preference/TwoStatePreference;->setChecked(Z)V
  
-     invoke-virtual {v0, v2}, Lc0/a;->s(Z)V
- 
+     :cond_2
++    if-nez v1, :cond_hlg_disable_log
++
 +    if-eqz v2, :cond_hlg_log_skip
 +
++    :cond_hlg_disable_log
 +    const/16 v0, 0xa2
 +
-+    const/4 v1, 0x0
++    const/4 v9, 0x0
 +
-+    invoke-static {v0, v1}, Lcom/android/camera/data/data/r;->z0(IZ)V
++    invoke-static {v0, v9}, Lcom/android/camera/data/data/r;->z0(IZ)V
 +
 +    const/16 v0, 0xb4
 +
-+    invoke-static {v0, v1}, Lcom/android/camera/data/data/r;->z0(IZ)V
++    invoke-static {v0, v9}, Lcom/android/camera/data/data/r;->z0(IZ)V
++
++    const/16 v0, 0xa4
++
++    invoke-static {v0, v9}, Lcom/android/camera/data/data/r;->z0(IZ)V
 +
 +    :cond_hlg_log_skip
+     invoke-static {}, LZ/a;->a()Lb0/Y0;
+ 
+     move-result-object v0
+@@ -1877,7 +1897,6 @@
+     check-cast v0, Lc0/a;
+ 
+     invoke-virtual {v0, v2}, Lc0/a;->s(Z)V
+-
      iget-object v0, p0, Lcom/android/camera/fragment/settings/BasePreferenceFragment;->w:Landroidx/preference/PreferenceScreen;
  
      invoke-virtual {v0, v3}, Landroidx/preference/PreferenceGroup;->findPreference(Ljava/lang/CharSequence;)Landroidx/preference/Preference;
