@@ -42,16 +42,22 @@ an on-device check.
 
 | Item | Value |
 | --- | --- |
-| File | `out/target/product/fuxi/crDroidAndroid-17.0-20261214-fuxi-v13.2.zip` |
-| sha256 | `6db12a2f808b281968d7e1a3dd576ec51ef91b9ce99650523774f814462317d0` |
-| Built | 2026-12-14 00:27 |
-| Camera APK inside | Same code as `MiuiCamera-stable-eistoggle-qr.apk` (the four changed dex files match byte-for-byte; the build re-signs and re-aligns it). |
+| File | `out/target/product/fuxi/crDroidAndroid-17.0-20261215-fuxi-v13.2.zip` |
+| sha256 | `d98c035a884a8f22b37fd6159b79434f582e47addc0e775a4ec8f01a19a03da6` |
+| Built | 2026-12-15 08:22 |
+| Camera APK inside | Same code as `MiuiCamera-stable-20261215.apk` (`classes.dex` matches byte-for-byte; the build re-signs and re-aligns it with the platform key). |
 
-This build carries the QR camera patch (`0033`), the gralloc dma-buf
-heaps fix (`090e275` in `sm8550-common`), the Auto HBM brightness restore
-fix (`d357683` in `fuxi`), the charger blank-state worker
-(`b52f98a6edb7` in the kernel), and the qteeconnector/TUI removal
-(`7e02a49` in `sm8550-common`, `d6bd4b8` in the vendor repo).
+This build carries the updated camera patches (`0019`, `0023`,
+`0033`, `0034`), the earlier QR camera patch (`0033`), the tele
+auto-night threshold change (`375`), the gralloc dma-buf heaps fix
+(`090e275` in `sm8550-common`), the Auto HBM brightness restore fix
+(`d357683` in `fuxi`), the charger blank-state worker
+(`b52f98a6edb7` in the kernel), the qteeconnector/TUI removal
+(`7e02a49` in `sm8550-common`, `d6bd4b8` in the vendor repo), the
+SUSFS UID-filter race fix (`fcdc7137e342` in the kernel), the three
+dataipa rmnet fixes (`6df90d2`, `cd5f9dc`, `4d3b3ae` in the modules
+repo) and the camera-kernel ICP secure-frame flush fix (`c11ae7d` in
+the modules repo).
 
 ## Patches in `device/xiaomi/fuxi-miuicamera/patches`
 
